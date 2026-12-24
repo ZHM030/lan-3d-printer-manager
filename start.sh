@@ -22,7 +22,7 @@ if ! command -v "$PYTHON" >/dev/null 2>&1; then
   echo "  Fedora / RHEL：          sudo dnf install -y python3 python3-pip"
   echo "  Arch：                   sudo pacman -S python python-pip"
   echo "  Alpine：                 apk add python3 py3-pip"
-  echo "  OpenWrt：                opkg update && opkg install python3-light python3-openssl python3-sqlite3 python3-paho-mqtt"
+  echo "  OpenWrt：                opkg update && opkg install python3-light python3-openssl python3-sqlite3 python3-email python3-paho-mqtt"
   exit 1
 fi
 
@@ -41,7 +41,7 @@ PY
 )
 if [ -n "$MISSING" ]; then
   echo "[错误] 缺少 Python 标准库模块：$MISSING"
-  echo "  OpenWrt 请安装：opkg update && opkg install python3-light python3-openssl python3-sqlite3 python3-paho-mqtt"
+  echo "  OpenWrt 请安装：opkg update && opkg install python3-light python3-openssl python3-sqlite3 python3-email python3-paho-mqtt"
   echo "  Alpine 请安装：apk add python3 py3-paho-mqtt（sqlite / ssl 通常随 python3 自带）"
   echo "  Debian / Ubuntu 请安装完整的 python3（不要只装 python3-minimal）。"
   exit 1

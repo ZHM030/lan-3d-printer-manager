@@ -1,5 +1,5 @@
 #!/bin/sh
-# 拓竹打印机温度计 · OpenWrt 安装脚本（在路由器上以 root 运行）
+# 局域网多3D打印机管理系统 · OpenWrt 安装脚本（在路由器上以 root 运行）
 #
 # 用法：sh /tmp/bambu-thermo/deploy/openwrt/install.sh [选项]
 #   --app-dir DIR     程序目录（默认 /usr/share/bambu-thermo）
@@ -83,11 +83,11 @@ have_paho2() {
 # ---------------------------------------------------------------- 1. Python 与依赖
 echo "[1/6] 检查 Python 与依赖（包管理器：$PM）..."
 if ! command -v python3 >/dev/null 2>&1; then
-  echo "      未找到 python3，更新软件源并安装 python3-light python3-openssl python3-sqlite3 ..."
+  echo "      未找到 python3，更新软件源并安装 python3-light python3-openssl python3-sqlite3 python3-email ..."
   pm_update
-  if ! pm_install python3-light python3-openssl python3-sqlite3; then
+  if ! pm_install python3-light python3-openssl python3-sqlite3 python3-email; then
     echo "[错误] 安装 python3 相关软件包失败，请检查网络后重试：" >&2
-    echo "  $PM update && $PM install python3-light python3-openssl python3-sqlite3 python3-paho-mqtt" >&2
+    echo "  $PM update && $PM install python3-light python3-openssl python3-sqlite3 python3-email python3-paho-mqtt" >&2
     exit 1
   fi
 fi
@@ -108,7 +108,7 @@ PY
 if [ -n "$MISSING" ]; then
   echo "      缺少标准库模块：$MISSING ，通过 $PM 安装 ..."
   pm_update
-  pm_install python3-light python3-openssl python3-sqlite3 || true
+  pm_install python3-light python3-openssl python3-sqlite3 python3-email || true
   MISSING=$("$PYTHON" - <<'PY'
 import importlib.util
 mods = ["ssl", "sqlite3", "ftplib", "http.client", "http.cookies", "smtplib", "concurrent.futures", "email.message", "select", "hashlib", "hmac", "secrets"]
@@ -117,7 +117,7 @@ PY
 )
   if [ -n "$MISSING" ]; then
     echo "[错误] 仍缺少模块：$MISSING" >&2
-    echo "  请手动安装：$PM update && $PM install python3-light python3-openssl python3-sqlite3" >&2
+    echo "  请手动安装：$PM update && $PM install python3-light python3-openssl python3-sqlite3 python3-email" >&2
     exit 1
   fi
 fi
@@ -270,5 +270,5 @@ echo
 echo " 存储提示：数据库默认在 $ETC_DIR（overlay 闪存），14 天约几 MB～十几 MB；"
 echo "   闪存紧张可把 /etc/config/$APP_NAME 的 db 指到 U 盘（如 /mnt/sda1/bambu-thermo/temperatures.db），"
 echo "   或把 config.json 的 retention_days 改小；改完执行 /etc/init.d/$APP_NAME restart。"
-echo " 安全提示：只在局域网使用，不要在防火墙把 $EFF_PORT 端口转发到公网（控制页可操作打印机）。"
+echo " 安全提示：首次打开网页免密登录，请到「账户」设置访问密码；不要在防火墙把 $EFF_PORT 端口转发到公网（控制页可操作打印机）。"
 echo "=========================================="
