@@ -4,7 +4,7 @@
 
 - 程序为单文件 Python（`app.py`）+ 静态前端，**只依赖 `paho-mqtt` 2.x**，其余全部是标准库（`sqlite3`、`ssl`、`ftplib`、`http.server` 等）。
 - 需要 **Python 3.9 或更高版本**（代码使用了 `from __future__ import annotations` 与 3.7+ 标准库；OpenWrt 21.02 起满足）。
-- 服务默认监听 `0.0.0.0:8080`，网页没有登录鉴权：**只在局域网使用，不要把端口映射到公网**（控制页一旦开启，能打开网页的人都能操作打印机）。
+- 服务默认监听 `0.0.0.0:8080`，**首次打开需经过登录页**：首次使用默认无需密码（登录页点「进入系统（无需密码）」），进入后请到「账户」页（`/account`）设置访问密码；设置后所有页面与接口都需要登录（单个共享口令，局域网 HTTP 明文传输）。**仍只在局域网使用，不要把端口映射到公网**（登录后开启控制即可操作打印机，需要外网访问请走 VPN / HTTPS 反代）。
 
 ## 1. 两种部署方式对照
 
@@ -76,6 +76,16 @@ sudo -u bambu-thermo /opt/bambu-thermo/.venv/bin/python /opt/bambu-thermo/app.py
   --config /var/lib/bambu-thermo/config.json --check
 # 指定打印机：追加 --printer <id>
 ```
+
+忘记访问密码时（重置为首次免密，随后重新在「账户」页设密）：
+
+```bash
+sudo systemctl stop bambu-thermo
+sudo -u bambu-thermo python3 -c "import json,io; p='/var/lib/bambu-thermo/config.json'; d=json.load(io.open(p,encoding='utf-8')); d.setdefault('auth',{})['password']=''; io.open(p,'w',encoding='utf-8').write(json.dumps(d,ensure_ascii=False,indent=2))"
+sudo systemctl start bambu-thermo
+```
+
+访问密码以 PBKDF2 哈希保存在 `/var/lib/bambu-thermo/config.json` 的 `auth.password`（`0600`，服务用户 `bambu-thermo` 所有，不要用 root 直接覆盖整个文件导致属主变化）；`auth.secret` 是登录 Cookie 的签名密钥，改密码时自动轮换。
 
 防火墙放行局域网（任选其一）：
 
@@ -263,6 +273,13 @@ python3 -c "import socket; s=socket.create_connection(('127.0.0.1', 8080), 2); s
 - 扫描局域网时覆盖：已添加打印机所在 `/24`、`lan_ip()` 所在 `/24`、其他私有网卡（如 `br-lan`、访客网段）所在 `/24`；虚拟网卡 / 容器 / VPN 隧道（`docker*`、`veth*`、`wg*`、`tun*` 等）不扫；最多 6 个网段。HTTP 探测 8883 端口与 SSDP 并行进行。
 - OpenWrt 默认防火墙（`lan` 区 `input ACCEPT`、`wan` 区 `input REJECT`）意味着：局域网设备可访问 `http://<路由器IP>:8080`，WAN 侧无法访问。**不要**添加把 8080 端口转发到路由器的规则，也不要关闭 WAN 入站拒绝；如果自定义过防火墙导致 LAN 访问不了路由器本身，请在 `lan` 区放行 TCP 8080。
 - 如果路由器同时有访客 Wi-Fi / IoT VLAN，而打印机在另一网段且被防火墙隔离，扫描可能发现不了，需要放行对应网段到路由器的访问或手动填写打印机 IP（只要路由可达就能采集）。
+- 登录与访问密码：首次访问 `http://<路由器IP>:8080` 会跳到登录页，按提示免密进入后到「账户」设置密码；密码哈希与签名密钥保存在 `/etc/bambu-thermo/config.json → auth`（目录 0700、文件 0600）。忘记密码时重置：
+  ```sh
+  /etc/init.d/bambu-thermo stop
+  sed -i 's/"password": *"pbkdf2_sha256[^"]*"/"password": ""/' /etc/bambu-thermo/config.json
+  /etc/init.d/bambu-thermo start
+  ```
+  或者用 `vi /etc/bambu-thermo/config.json` 把 `auth` 里的 `password` 改成 `""`（或整块删除 `auth`）。重启后回到首次免密，旧设备的登录全部失效，再进「账户」设置新密码即可。
 
 ## 4. 跨平台行为说明
 
@@ -270,7 +287,8 @@ python3 -c "import socket; s=socket.create_connection(('127.0.0.1', 8080), 2); s
 - **日志与编码**：Linux / OpenWrt 下 stdout / stderr 强制 UTF-8（`errors=replace`），适合 journald 与 logd；Windows 保持控制台代码页，仅做容错。所有日志行 `flush=True`，journald / logd 实时可见。
 - **局域网 IP 获取**：Linux 下通过 `socket.if_nameindex()` + `ioctl(SIOCGIFADDR)` 直接枚举网卡地址，不依赖 `ip` / `ifconfig` 命令（OpenWrt 精简环境也可用）；其他系统退回 `socket.getaddrinfo(hostname)`，Windows 行为与原版一致。
 - **保留期 `retention_days`**：Windows / Linux 默认 `0`（永久保留，不改变原有行为）；OpenWrt 安装脚本写入 `14`。`config.json` 中修改后重启程序生效。
-- **启动横幅**：标题行下方分别列出「本机访问」「局域网访问」以及「数据保留」信息（例如 `数据保留 : 最近 14 天（过期自动清理）` 或 `永久保留`）。
+- **启动横幅**：标题行下方分别列出「本机访问」「局域网访问」「访问密码」以及「数据保留」信息（例如 `访问密码 : 尚未设置（首次免密，登录后请到「账户」设置）` 或 `访问密码 : 已设置`，以及 `数据保留 : 最近 14 天（过期自动清理）` / `永久保留`）。
+- **登录与访问密码**：首次启动时 `config.json` 自动生成 `auth` 块（空密码 + 随机签名密钥，Linux 由服务用户 `bambu-thermo` 写入 `/var/lib/bambu-thermo/config.json`，OpenWrt 由 root 写入 `/etc/bambu-thermo/config.json`，权限 0600）。在网页「账户」页设置密码后所有页面与 `/api/*` 都需要登录（登录页、`/api/auth/status`、登录 / 退出除外）；状态是 HMAC-SHA256 签名 Cookie，无状态、7 天有效，修改密码即轮换密钥令所有旧登录失效。演示模式（`--demo` / UCI `extra_args`）下不写入磁盘。
 - **演示模式提示**：演示模式下调用控制 / 扫描 / 保存打印机时，提示文案已改为同时说明 Windows（`start.bat`）与 Linux（`start.sh` / 系统服务）的正式启动方式；前端操作日志的旧后端提示也同步改为「重启程序（Windows 重新运行 start.bat，Linux 重启服务）」。
 
 ## 5. 部署后检查清单
@@ -287,14 +305,14 @@ journalctl -u bambu-thermo -n 30 --no-pager  # 能看到「已启动」「本机
 logread -e bambu-thermo | tail -n 30               # 能看到「已启动」「本机访问」「局域网访问」「数据保留」且无 Traceback
 ```
 
-1. 浏览器打开 `http://<主机IP>:8080/`、`/thermo`、`/control`、`/files`：四个页面都能打开，右上角可切换亮色 / 暗色。
+1. 浏览器打开 `http://<主机IP>:8080/`：首次会跳到登录页（未设密码时点「进入系统（无需密码）」），进入后在「账户」页设置访问密码；随后确认 `/`、`/thermo`、`/control`、`/files`、`/account` 都能打开，顶栏导航 5 项，右上角可切换亮色 / 暗色；退出登录后再访问应回到登录页，输入刚设的密码能重新进入。
 2. 点「＋ 添加打印机」→「扫描局域网」能发现同网段打印机；或手动填 IP / 序列号 / 访问码 →「测试连接」成功 →「保存并连接」，几秒内出现实时温度。
 3. 运行 `--check` 诊断（Linux 见 2.2，OpenWrt：`python3 /usr/share/bambu-thermo/app.py --config /etc/bambu-thermo/config.json --check`），看到「结论：当前打印机模式下可以只读采集温度」。
 4. 确认写入：`ls -l` 看到 `config.json`（含新添加的打印机）、`temperatures.db`；OpenWrt 首次运行时保留期清理日志会显示在启动后数秒内（如果已有旧数据）。
 5. 停止再启动一次：`systemctl stop bambu-thermo && ls -l /var/lib/bambu-thermo/`（OpenWrt：`/etc/init.d/bambu-thermo stop && ls -l /etc/bambu-thermo/`）——`temperatures.db-wal` 应不存在或为 0 字节，随后 `start` 恢复正常，历史曲线不丢。
 6. 用手机连同一局域网打开 `http://<主机IP>:8080/`；打不开先查防火墙（2.2 / 3.7）。
 
-> **验证范围说明**：本仓库中的部署脚本与后端改动经过 shell 语法检查（`sh -n`）、后端逻辑单测（模拟普通 PC、OpenWrt 公网 / CGNAT / 私有 WAN 与多网卡、保留期清理与 WAL 合并、SIGTERM 处理）以及 Windows 下演示实例的页面回归；开发环境为 Windows，**没有在真实 Linux 主机与 OpenWrt 路由器上执行过 `install.sh`**。脚本按 systemd / procd / UCI / opkg 标准接口编写，首次部署请按上面的检查清单逐项确认；若某一步报错，请带上对应日志（`journalctl -u bambu-thermo -n 100 --no-pager` 或 `logread -e bambu-thermo`）与 `sh -x` 输出反馈。
+> **验证范围说明**：本仓库中的部署脚本与后端改动经过 shell 语法检查（`sh -n`）、后端逻辑单测（模拟普通 PC、OpenWrt 公网 / CGNAT / 私有 WAN 与多网卡、保留期清理与 WAL 合并、SIGTERM 处理）以及 Windows 下实例的页面回归（含登录 / 首次免密 / 设置与修改密码 / 退出 / 限速 / 重启保持等端到端用例）；开发环境为 Windows，**没有在真实 Linux 主机与 OpenWrt 路由器上执行过 `install.sh`**。脚本按 systemd / procd / UCI / opkg 标准接口编写，首次部署请按上面的检查清单逐项确认；若某一步报错，请带上对应日志（`journalctl -u bambu-thermo -n 100 --no-pager` 或 `logread -e bambu-thermo`）与 `sh -x` 输出反馈。
 
 ## 6. 常见问题
 
@@ -306,5 +324,9 @@ logread -e bambu-thermo | tail -n 30               # 能看到「已启动」「
 - **改了 `config.json` 的 `port` 不生效**：检查 UCI 是否显式设置了 `port`（UCI 优先，见 3.3）。
 - **路由器的「局域网访问」地址不是 LAN 口 IP**：确认 LAN 接口名为 `br-lan` / `lan*`（常见命名），程序会优先选它；单网口设备（LAN 是 `eth0` 等）且 WAN 也是私有地址时可能选中 WAN 口地址，此时直接用 `http://<LAN口IP>:8080` 访问即可，不影响采集与扫描。
 - **OpenWrt 上控制 / 存储卡功能**：与 Windows 完全相同，仍受「控制默认关闭」「存储卡只读」约束；首次使用控制需在 `/control` 页手动开启。
+- **忘记访问密码**：按 2.2（Linux）或 3.7（OpenWrt）的方法把 `config.json` 里的 `auth.password` 改回 `""` 后重启服务（或停服务后删除整个 `auth` 块），页面回到首次免密状态，旧设备登录全部失效，再从「账户」设置新密码。直接编辑 `config.json` 时保持文件属主与 0600 权限不变。
+- **打开网页被跳到 `/login`、或接口返回 `401 login_required`**：这是登录保护生效，输入访问密码登录即可；首次使用还没设置密码时登录页只显示「进入系统（无需密码）」。如果浏览器里是旧页面缓存，强制刷新一次。连续输错 5 次会锁定 60 秒（`429 too_many_attempts`），等倒计时结束即可。
+- **改了密码后手机 / 另一台电脑要重新登录**：正常——设置或修改密码会轮换签名密钥，所有旧 Cookie 立即失效，用新密码登录即可；当前浏览器保持登录。
+- **升级后页面仍是旧版、或没有登录页**：只替换了静态文件而没有重启服务。重新运行安装脚本或 `systemctl restart bambu-thermo` / `/etc/init.d/bambu-thermo restart`；`start.sh` 的标准库检查已包含 `hashlib`、`hmac`、`secrets`、`http.cookies`，若提示缺模块请确认 Python 3.9+ 完整安装（OpenWrt 需 `python3-openssl` 等包）。
 - **服务启动后马上退出**：`journalctl -u bambu-thermo -n 80 --no-pager` 或 `logread -e bambu-thermo` 查看 Python Traceback；多数是缺模块（按 1/2 步补齐）或配置 JSON 写坏（用 `python3 -m json.tool /var/lib/bambu-thermo/config.json` 校验，必要时恢复同目录 `config.bak-*.json`）。
 - **卸载**：Linux `sudo sh deploy/linux/uninstall.sh`（加 `--purge` 清数据与用户）；OpenWrt `sh deploy/openwrt/uninstall.sh`（加 `--purge` 清 `/etc/bambu-thermo` 与 UCI 配置，Python 包需自行 `opkg remove` / `apk del`）。

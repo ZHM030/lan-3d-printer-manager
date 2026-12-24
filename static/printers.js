@@ -248,13 +248,13 @@
     var mgBtn = $('managePrinterBtn');
     if (mgBtn) mgBtn.hidden = !list.length;
     var bn = $('brandName'), bm = $('brandModel');
-    if (bn) bn.textContent = cur ? cur.title : '局网多3D打印机管理系统';
+    if (bn) bn.textContent = cur ? cur.title : '局域网多3D打印机管理系统';
     if (bm) {
       var showModel = !!(cur && cur.name && cur.model_name);
       bm.hidden = !showModel;
       if (showModel) bm.textContent = cur.model_name;
     }
-    document.title = (cur ? cur.title : '局网多3D打印机管理系统') + ' · ' + opts.kind;
+    document.title = (cur ? cur.title : '局域网多3D打印机管理系统') + ' · ' + opts.kind;
   }
 
   /* ---------------- 弹窗 ---------------- */

@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0e14">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>局域网多3D打印机管理系统 · 账户</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%94%92%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/auth.css">
+<link rel="stylesheet" href="/static/theme.css">
+<script src="/static/theme.js"></script>
+<script src="/static/auth.js"></script>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <span class="dot ok" id="dot"></span>
+      <span id="brandName">局域网多3D打印机管理系统</span>
+    </div>
+    <nav class="nav">
+      <a href="/">总览</a>
+      <a href="/thermo">温度计</a>
+      <a href="/control">控制</a>
+      <a href="/files">存储卡</a>
+      <a href="/account" class="active">账户</a>
+    </nav>
+    <div class="head-right">
+      <button type="button" class="theme-toggle" id="themeToggle" title="切换亮色 / 暗色主题">暗色</button>
+      <span id="statusText">已登录</span>
+      <span class="clock" id="clock">--:--:--</span>
+    </div>
+  </header>
+
+  <main>
+    <div class="acc-head">
+      <h1>账户与访问密码</h1>
+      <p>登录保护整个系统：总览、温度计、控制、存储卡以及所有接口都需要先登录。密码只保存在这台主机的 <code>config.json</code> 里（PBKDF2 哈希，不保存明文）。</p>
+    </div>
+
+    <div class="banner" id="setupBanner" hidden>
+      <b>首次登录</b>
+      <span>当前未设置访问密码：同一局域网内的任何人都能打开本系统（包括控制页与存储卡）。<a class="acc-skip" href="/">暂不设置，先去总览 →</a></span>
+    </div>
+
+    <section class="card acc-card" aria-labelledby="pwTitle">
+      <div class="acc-card-head">
+        <h2 id="pwTitle">访问密码</h2>
+        <span class="acc-badge" id="pwBadge">检查中…</span>
+      </div>
+      <p class="acc-desc" id="pwDesc">正在读取登录状态…</p>
+
+      <div class="auth-loading" id="pwState">正在读取…</div>
+
+      <form class="acc-form" id="pwForm" hidden novalidate>
+        <div class="auth-field" id="oldField" hidden>
+          <label for="oldPw">原密码</label>
+          <div class="auth-pw">
+            <input id="oldPw" type="password" autocomplete="current-password" maxlength="128"
+                   placeholder="请输入当前访问密码" spellcheck="false" autocapitalize="off" autocorrect="off">
+            <button type="button" class="auth-eye" data-eye="oldPw" aria-label="显示密码">显示</button>
+          </div>
+        </div>
+        <div class="auth-field">
+          <label for="newPw">新密码</label>
+          <div class="auth-pw">
+            <input id="newPw" type="password" autocomplete="new-password" maxlength="128"
+                   placeholder="至少 6 个字符" spellcheck="false" autocapitalize="off" autocorrect="off">
+            <button type="button" class="auth-eye" data-eye="newPw" aria-label="显示密码">显示</button>
+          </div>
+        </div>
+        <div class="auth-field">
+          <label for="newPw2">确认新密码</label>
+          <div class="auth-pw">
+            <input id="newPw2" type="password" autocomplete="new-password" maxlength="128"
+                   placeholder="再输入一次新密码" spellcheck="false" autocapitalize="off" autocorrect="off">
+            <button type="button" class="auth-eye" data-eye="newPw2" aria-label="显示密码">显示</button>
+          </div>
+        </div>
+        <div class="auth-msg" id="pwMsg" role="alert" hidden></div>
+        <div class="acc-form-foot">
+          <button type="submit" class="auth-btn" id="pwSubmit">设置密码</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card acc-card" aria-labelledby="sessTitle">
+      <div class="acc-card-head">
+        <h2 id="sessTitle">登录与退出</h2>
+      </div>
+      <p class="acc-desc">当前浏览器已登录，登录状态保留 7 天。修改密码后，其他设备上的登录会立即失效，需要用新密码重新登录；退出登录只清除当前浏览器的登录状态。</p>
+      <div class="acc-form-foot acc-logout">
+        <button type="button" class="btn-sm danger" id="logoutBtn">退出登录</button>
+      </div>
+      <div class="auth-msg" id="logoutMsg" role="alert" hidden style="margin-top:10px"></div>
+    </section>
+  </main>
+
+  <footer>
+    <b>局域网多3D打印机管理系统</b> · 数据仅保存在本机 · <a href="/" style="color:inherit">返回总览</a>
+  </footer>
+</div>
+
+<script src="/static/account.js"></script>
+</body>
+</html>

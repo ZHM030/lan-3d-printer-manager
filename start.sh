@@ -35,7 +35,7 @@ fi
 # 标准库模块检查（OpenWrt 的 python3-light 拆分了 sqlite3 / ssl 等模块）
 MISSING=$("$PYTHON" - <<'PY' 2>/dev/null
 import importlib.util
-mods = ["ssl", "sqlite3", "ftplib", "http.client", "smtplib", "concurrent.futures", "email.message", "select"]
+mods = ["ssl", "sqlite3", "ftplib", "http.client", "http.cookies", "smtplib", "concurrent.futures", "email.message", "select", "hashlib", "hmac", "secrets"]
 print(" ".join(m for m in mods if importlib.util.find_spec(m) is None))
 PY
 )

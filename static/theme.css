@@ -355,3 +355,59 @@ html[data-theme="light"] .sd-sortsel{color-scheme:light;color:var(--text);backgr
 html[data-theme="light"] .sd-pager{border-top-color:var(--sd-sep)}
 html[data-theme="light"] .sd-pg-info b{color:var(--muted)}
 html[data-theme="light"] .sd-pg-cur{color:#00622a;background:#e7f8ee;border-color:rgba(0,174,66,.5)}
+
+/* ============================================================================
+ * 登录页（/login）与账户页（/account）
+ * ========================================================================== */
+html[data-theme="light"] .auth-card{
+  background:#fff;border-color:var(--line);
+  box-shadow:0 26px 64px -32px rgba(14,55,31,.38), inset 0 1px 0 rgba(255,255,255,.9);
+  -webkit-backdrop-filter:none;backdrop-filter:none;
+}
+html[data-theme="light"] .auth-logo{color:#009e3b;background:rgba(0,174,66,.10);border-color:rgba(0,174,66,.28);box-shadow:none}
+html[data-theme="light"] .auth-sub,
+html[data-theme="light"] .auth-foot{color:var(--faint)}
+html[data-theme="light"] .auth-demo{color:#8a5a00;background:#fff7e6;border-color:#f0d9a8}
+html[data-theme="light"] .auth-notice{color:#1e5a3a;background:#eef9f2;border-color:#bfe3cd}
+html[data-theme="light"] .auth-notice b{color:#00622a}
+html[data-theme="light"] .auth-notice span{color:var(--muted)}
+html[data-theme="light"] .auth-field label{color:var(--muted)}
+html[data-theme="light"] .auth-pw input{
+  color:var(--text);background:#f7faf8;border-color:var(--line-strong);color-scheme:light;
+}
+html[data-theme="light"] .auth-pw input::placeholder{color:var(--faint)}
+html[data-theme="light"] .auth-pw input:focus{
+  border-color:rgba(0,174,66,.65);background:#fff;box-shadow:0 0 0 3px rgba(0,174,66,.14);
+}
+html[data-theme="light"] .auth-eye{color:var(--muted)}
+html[data-theme="light"] .auth-eye:hover{color:var(--green-ink);background:rgba(0,174,66,.07)}
+html[data-theme="light"] .auth-btn{
+  color:#fff;background:linear-gradient(180deg,#10bd52,#00a63e);
+  box-shadow:0 12px 26px -14px rgba(0,150,58,.7);
+}
+html[data-theme="light"] .auth-btn.ghost{color:var(--muted);background:#fff;border-color:var(--line-strong);box-shadow:none}
+html[data-theme="light"] .auth-btn.ghost:hover{color:var(--green-ink);border-color:rgba(0,174,66,.45);background:#f1faf4}
+html[data-theme="light"] .auth-msg{color:#9c1e1e;background:#fff2f1;border-color:#f2c9c6}
+html[data-theme="light"] .auth-msg.ok{color:#00622a;background:#ebf8f0;border-color:#b9e2c8}
+html[data-theme="light"] .auth-hint{color:var(--faint)}
+html[data-theme="light"] .auth-loading{color:var(--muted)}
+html[data-theme="light"] .auth-eye:focus-visible,
+html[data-theme="light"] .auth-btn:focus-visible{outline-color:rgba(0,174,66,.65)}
+html[data-theme="light"] .auth-pw input:focus-visible{outline:none}
+
+/* 账户页 */
+html[data-theme="light"] .banner{
+  color:#1e5a3a;background:#ebf8f0;border-color:#b9e2c8;
+}
+html[data-theme="light"] .banner b{color:#00622a}
+html[data-theme="light"] .acc-skip{color:#00702e;border-bottom-color:rgba(0,112,46,.4)}
+html[data-theme="light"] .acc-skip:hover{color:#005423;border-bottom-color:currentColor}
+html[data-theme="light"] .acc-head code{color:var(--green-ink);background:#eaf5ee}
+html[data-theme="light"] .acc-desc{color:var(--muted)}
+html[data-theme="light"] .acc-badge{color:var(--muted);background:#f4f8f6;border-color:var(--line)}
+html[data-theme="light"] .acc-badge.ok{color:#00622a;background:#e7f8ee;border-color:#b9e2c8}
+html[data-theme="light"] .acc-badge.warn{color:#8a5a00;background:#fff7e6;border-color:#f0d9a8}
+html[data-theme="light"] .btn-sm.danger{color:#a31f1f;background:#fdf0f0;border-color:#efc3c3}
+html[data-theme="light"] .btn-sm.danger:hover{color:#8c1616;background:#f9dddd;border-color:#e5aaaa}
+html[data-theme="light"] .acc-card .btn-sm:focus-visible{outline-color:rgba(0,174,66,.65)}
+html[data-theme="light"] .acc-card .btn-sm:disabled{color:var(--faint);background:#f4f8f6;border-color:var(--line)}

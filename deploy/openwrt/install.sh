@@ -101,7 +101,7 @@ fi
 
 MISSING=$("$PYTHON" - <<'PY'
 import importlib.util
-mods = ["ssl", "sqlite3", "ftplib", "http.client", "smtplib", "concurrent.futures", "email.message", "select"]
+mods = ["ssl", "sqlite3", "ftplib", "http.client", "http.cookies", "smtplib", "concurrent.futures", "email.message", "select", "hashlib", "hmac", "secrets"]
 print(" ".join(m for m in mods if importlib.util.find_spec(m) is None))
 PY
 )
@@ -111,7 +111,7 @@ if [ -n "$MISSING" ]; then
   pm_install python3-light python3-openssl python3-sqlite3 || true
   MISSING=$("$PYTHON" - <<'PY'
 import importlib.util
-mods = ["ssl", "sqlite3", "ftplib", "http.client", "smtplib", "concurrent.futures", "email.message", "select"]
+mods = ["ssl", "sqlite3", "ftplib", "http.client", "http.cookies", "smtplib", "concurrent.futures", "email.message", "select", "hashlib", "hmac", "secrets"]
 print(" ".join(m for m in mods if importlib.util.find_spec(m) is None))
 PY
 )

@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-拓竹打印机温度计 / 多机看板（Bambu Thermo）
+局域网多3D打印机管理系统（Bambu Thermo）
 ---------------------------------------------
 通过局域网 MQTT（8883 / TLS）读取拓竹打印机上报的完整状态，支持同时管理多台打印机：
-  * /        总览：打印机状态、温度曲线（叠加打印时段）、打印任务、运行统计、告警
-  * /thermo  温度计：只关注温度（实时大字 + 历史折线 + 统计 + 室温模式）
-  * /control 控制台：暂停/继续/停止、速度档位、机箱灯、打印机选项、温度、风扇、回零与移动轴
+  * /         总览：打印机状态、温度曲线（叠加打印时段）、打印任务、运行统计、告警
+  * /thermo   温度计：只关注温度（实时大字 + 历史折线 + 统计 + 室温模式）
+  * /control  控制台：暂停/继续/停止、速度档位、机箱灯、打印机选项、温度、风扇、回零与移动轴
+  * /files    存储卡：仅局域网模式下经 FTPS（990）只读浏览 / 下载 microSD 卡里的文件
+  * /login    登录页：默认首次登录无需密码；登录后到 /account 设置 / 修改访问密码、退出登录
+所有页面与接口都需要登录（登录态为 HMAC 签名 Cookie，密码以 PBKDF2 哈希存在 config.json）。
 多台打印机在网页上直接添加 / 重命名 / 删除（自动写入 config.json，无需手动改配置），
 添加弹窗还能扫描局域网里的拓竹打印机；启动时没有打印机也能正常运行。
 采集内容：喷头 / 热床 / 腔体温度与目标、打印状态、进度、层数、剩余时间、阶段、
@@ -28,6 +31,8 @@ import contextlib
 import copy
 import csv
 import ftplib
+import hashlib
+import hmac
 import http.client
 import io
 import json
@@ -35,6 +40,7 @@ import math
 import os
 import random
 import re
+import secrets
 import select
 import shutil
 import signal
@@ -50,6 +56,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from email.message import EmailMessage
+from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlparse
@@ -85,6 +92,24 @@ DEFAULT_CONTROL_CONFIG = {
     "max_bed": 100.0,       # 手动设定热床目标温度的上限（℃）
 }
 
+DEFAULT_AUTH_CONFIG = {
+    "password": "",   # PBKDF2 哈希：pbkdf2_sha256$迭代次数$salt$hash；空字符串 = 尚未设置密码（首次登录免密）
+    "secret": "",     # 登录 Cookie 的 HMAC 签名密钥（十六进制）；首次启动自动生成
+    "updated": 0,     # 密码最近修改时间（Unix 秒），0 = 从未设置
+}
+
+# 登录 / 会话参数
+AUTH_COOKIE = "bambu_auth"          # 登录 Cookie 名
+AUTH_TTL_DAYS = 7                   # 登录状态保留天数
+AUTH_TTL = AUTH_TTL_DAYS * 86400
+AUTH_PBKDF2_ITER = 150000           # PBKDF2-SHA256 迭代次数（兼顾安全与 OpenWrt 路由器登录耗时）
+AUTH_PBKDF2_MIN_ITER = 50000        # 读取哈希时允许的最小迭代次数（防配置被改成弱哈希）
+AUTH_MIN_PASSWORD = 6               # 密码最少字符数
+AUTH_MAX_PASSWORD = 128             # 密码最多字符数
+AUTH_MAX_FAILS = 5                  # 同一来源在窗口内允许的失败次数
+AUTH_FAIL_WINDOW = 300              # 失败次数统计窗口（秒）
+AUTH_LOCK_SECONDS = 60              # 达到失败上限后锁定的秒数
+
 DEFAULT_CONFIG = {
     "printers": [],          # [{id, name, ip, serial, access_code, model, poll_interval}]
     "poll_interval": 15,
@@ -95,6 +120,7 @@ DEFAULT_CONFIG = {
     "alerts": DEFAULT_ALERT_CONFIG,
     "thermo": DEFAULT_THERMO_CONFIG,
     "control": DEFAULT_CONTROL_CONFIG,
+    "auth": DEFAULT_AUTH_CONFIG,
 }
 
 # ----------------------------------------------------------------------------
@@ -3304,17 +3330,261 @@ def sdcard_list(rt: "PrinterRuntime", raw_path: str = "") -> dict:
 
 
 # ----------------------------------------------------------------------------
+# 登录 / 访问密码
+# ----------------------------------------------------------------------------
+class AuthError(Exception):
+    """登录、修改密码过程中的可预期错误（带错误码与 HTTP 状态码）。"""
+
+    def __init__(self, code: str, message: str, status: int = 400, extra: dict | None = None):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+        self.status = status
+        self.extra = extra or {}
+
+
+def hash_password(password: str, iterations: int = AUTH_PBKDF2_ITER) -> str:
+    """生成 PBKDF2-SHA256 密码哈希：pbkdf2_sha256$迭代次数$salt(hex)$hash(hex)。"""
+    salt = secrets.token_bytes(16)
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, iterations)
+    return f"pbkdf2_sha256${iterations}${salt.hex()}${dk.hex()}"
+
+
+def _parse_password_hash(encoded) -> tuple[int, bytes, bytes] | None:
+    if not isinstance(encoded, str):
+        return None
+    parts = encoded.split("$")
+    if len(parts) != 4 or parts[0] != "pbkdf2_sha256":
+        return None
+    try:
+        it = int(parts[1])
+        salt = bytes.fromhex(parts[2])
+        dk = bytes.fromhex(parts[3])
+    except (ValueError, TypeError):
+        return None
+    if it < AUTH_PBKDF2_MIN_ITER or it > 10_000_000 or len(salt) < 8 or len(dk) != 32:
+        return None
+    return it, salt, dk
+
+
+def verify_password(password: str, encoded) -> bool:
+    """校验密码是否与保存的哈希一致（常量时间比较）；哈希损坏时视为不匹配。"""
+    parsed = _parse_password_hash(encoded)
+    if not parsed:
+        return False
+    it, salt, dk = parsed
+    try:
+        cand = hashlib.pbkdf2_hmac("sha256", (password or "").encode("utf-8"), salt, it)
+    except (ValueError, OverflowError):
+        return False
+    return hmac.compare_digest(cand, dk)
+
+
+def _safe_next(raw: str | None) -> str:
+    """登录后的跳转地址：只接受站内相对路径，避免被带去外站或死循环回登录页。"""
+    s = (raw or "").strip()
+    if not s.startswith("/") or s.startswith("//") or s.startswith("/\\") or s.startswith("/login"):
+        return "/"
+    if "\r" in s or "\n" in s or "\x00" in s:
+        return "/"
+    return s
+
+
+class AuthManager:
+    """访问密码与登录会话。
+
+    - 密码哈希、会话签名密钥保存在 config.json 的 auth 块（演示模式只在内存，不落盘）。
+    - 初始 password 为空 = 尚未设置密码，首次登录无需密码，登录后到「账户」页设置。
+    - 登录态为 HMAC-SHA256 签名的 Cookie（有效期 7 天），服务端不保存会话；改密码时轮换签名密钥，
+      其他设备上的旧 Cookie 立即失效；退出登录只由浏览器清除自己的 Cookie。
+    - 登录失败 / 原密码输错按来源 IP 限速：5 分钟内最多 5 次，超限锁定 60 秒。
+    """
+
+    def __init__(self, cfg: dict, config_path: Path, demo: bool = False):
+        self.cfg = cfg
+        self.config_path = config_path
+        self.demo = demo
+        self.lock = threading.RLock()
+        self._fails: dict[str, list[float]] = {}
+        au = cfg.get("auth") if isinstance(cfg.get("auth"), dict) else {}
+        pw = au.get("password") if isinstance(au.get("password"), str) else ""
+        sec = au.get("secret") if isinstance(au.get("secret"), str) else ""
+        try:
+            updated = max(0, int(au.get("updated") or 0))
+        except (TypeError, ValueError):
+            updated = 0
+        valid_pw = bool(_parse_password_hash(pw))
+        self.auth = {
+            "password": pw if valid_pw else "",   # 损坏的哈希按「未设置」处理，便于重新设置
+            "secret": sec if self._secret_ok(sec) else "",
+            "updated": updated if valid_pw else 0,
+        }
+        self._need_save = False
+        if not self.auth["secret"]:
+            self.auth["secret"] = secrets.token_hex(32)
+            self._need_save = True
+        cfg["auth"] = dict(self.auth)
+        if self._need_save:
+            self._persist_locked(raise_on_error=False)
+
+    @staticmethod
+    def _secret_ok(sec) -> bool:
+        if not isinstance(sec, str) or len(sec) < 32:
+            return False
+        try:
+            return len(bytes.fromhex(sec)) >= 16
+        except ValueError:
+            return False
+
+    def _persist_locked(self, raise_on_error: bool = False) -> None:
+        self.cfg["auth"] = dict(self.auth)
+        if self.demo:
+            return
+        try:
+            save_auth(self.config_path, dict(self.auth))
+        except OSError as exc:
+            if raise_on_error:
+                raise
+            log(f"保存登录配置失败（继续运行）：{exc}")
+
+    @property
+    def password_set(self) -> bool:
+        with self.lock:
+            return bool(self.auth["password"])
+
+    def cookie_value(self, now: float | None = None) -> tuple[str, int]:
+        """生成登录 Cookie 值 <过期时间戳>.<HMAC>，返回 (值, 过期时间戳)。"""
+        now = time.time() if now is None else float(now)
+        exp = int(now) + AUTH_TTL
+        with self.lock:
+            key = bytes.fromhex(self.auth["secret"])
+            sig = hmac.new(key, f"bambu-auth-v1:{exp}".encode("ascii"), hashlib.sha256).hexdigest()
+        return f"{exp}.{sig}", exp
+
+    def check_cookie(self, value: str | None, now: float | None = None) -> bool:
+        """校验登录 Cookie：未过期、签名正确（改密码后旧签名失效）。"""
+        if not value or "." not in value:
+            return False
+        now = time.time() if now is None else float(now)
+        exp_s, _, sig = value.partition(".")
+        try:
+            exp = int(exp_s)
+        except ValueError:
+            return False
+        if exp < now or exp > now + AUTH_TTL + 300:
+            return False
+        with self.lock:
+            key = bytes.fromhex(self.auth["secret"])
+            want = hmac.new(key, f"bambu-auth-v1:{exp}".encode("ascii"), hashlib.sha256).hexdigest()
+        return hmac.compare_digest(sig, want)
+
+    # -- 失败限速 -------------------------------------------------------------
+    def _throttle_wait(self, key: str, now: float) -> int:
+        arr = [t for t in self._fails.get(key, []) if now - t < AUTH_FAIL_WINDOW]
+        if arr:
+            self._fails[key] = arr
+        else:
+            self._fails.pop(key, None)
+        if len(arr) >= AUTH_MAX_FAILS:
+            wait = AUTH_LOCK_SECONDS - (now - max(arr))
+            if wait > 0:
+                return int(math.ceil(wait))
+            self._fails.pop(key, None)
+        return 0
+
+    def _fail(self, key: str, now: float) -> None:
+        arr = [t for t in self._fails.get(key, []) if now - t < AUTH_FAIL_WINDOW]
+        arr.append(now)
+        self._fails[key] = arr[-AUTH_MAX_FAILS:]
+        if len(self._fails) > 512:
+            for k in [k for k, v in self._fails.items() if not v or now - max(v) >= AUTH_FAIL_WINDOW]:
+                self._fails.pop(k, None)
+
+    @staticmethod
+    def _locked(wait: int) -> AuthError:
+        return AuthError("too_many_attempts", f"尝试次数过多，请 {wait} 秒后再试", 429, {"retry_after": wait})
+
+    # -- 操作 -----------------------------------------------------------------
+    def status_info(self, authenticated: bool) -> dict:
+        return {
+            "authenticated": bool(authenticated),
+            "password_set": self.password_set,
+            "ttl_days": AUTH_TTL_DAYS,
+            "min_password": AUTH_MIN_PASSWORD,
+            "max_password": AUTH_MAX_PASSWORD,
+            "demo": self.demo,
+        }
+
+    def login(self, password: str, client_key: str) -> dict:
+        """校验密码并签发 Cookie。尚未设置密码时只接受空密码（首次免密登录）。"""
+        now = time.time()
+        with self.lock:
+            wait = self._throttle_wait(client_key, now)
+            if wait:
+                raise self._locked(wait)
+            if not self.auth["password"]:
+                if password:
+                    raise AuthError("no_password", "当前尚未设置密码，请留空直接进入", 400)
+                cookie, exp = self.cookie_value(now)
+                return {"ok": True, "password_set": False, "first_setup": True,
+                        "expires": exp, "ttl_days": AUTH_TTL_DAYS, "cookie": cookie}
+            if not verify_password(password or "", self.auth["password"]):
+                self._fail(client_key, now)
+                raise AuthError("bad_password", "密码不正确", 401)
+            self._fails.pop(client_key, None)       # 登录成功清零该来源的失败计数
+            cookie, exp = self.cookie_value(now)
+            return {"ok": True, "password_set": True, "first_setup": False,
+                    "expires": exp, "ttl_days": AUTH_TTL_DAYS, "cookie": cookie}
+
+    def change_password(self, old_password: str, new_password: str, client_key: str) -> dict:
+        """设置 / 修改密码；成功后会轮换签名密钥，旧登录 Cookie 全部失效，并给当前浏览器签发新 Cookie。"""
+        new_password = new_password or ""
+        n = len(new_password)
+        if n < AUTH_MIN_PASSWORD:
+            raise AuthError("weak_password", f"新密码至少需要 {AUTH_MIN_PASSWORD} 个字符", 400)
+        if n > AUTH_MAX_PASSWORD:
+            raise AuthError("weak_password", f"新密码不能超过 {AUTH_MAX_PASSWORD} 个字符", 400)
+        if not new_password.strip():
+            raise AuthError("weak_password", "新密码不能全是空格", 400)
+        now = time.time()
+        with self.lock:
+            if self.auth["password"]:
+                wait = self._throttle_wait(client_key, now)
+                if wait:
+                    raise self._locked(wait)
+                if not isinstance(old_password, str) or not verify_password(old_password, self.auth["password"]):
+                    self._fail(client_key, now)
+                    raise AuthError("bad_old_password", "原密码不正确", 400)
+                if old_password == new_password:
+                    raise AuthError("same_password", "新密码不能与原密码相同", 400)
+            prev = dict(self.auth)
+            self.auth = {"password": hash_password(new_password), "secret": secrets.token_hex(32), "updated": int(now)}
+            try:
+                self._persist_locked(raise_on_error=True)
+            except OSError as exc:
+                self.auth = prev
+                self.cfg["auth"] = dict(prev)
+                raise AuthError("save_failed", f"保存失败：{exc}", 500) from exc
+            self._fails.pop(client_key, None)
+            cookie, exp = self.cookie_value(now)
+        return {"ok": True, "password_set": True, "expires": exp, "ttl_days": AUTH_TTL_DAYS,
+                "updated": int(now), "cookie": cookie}
+
+
+# ----------------------------------------------------------------------------
 # HTTP 服务
 # ----------------------------------------------------------------------------
 class HttpServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
 
-    def __init__(self, addr, manager: PrinterManager, store: Store, demo: bool, cfg: dict):
+    def __init__(self, addr, manager: PrinterManager, store: Store, demo: bool, cfg: dict,
+                 auth: AuthManager | None = None):
         self.manager = manager
         self.store = store
         self.demo = demo
         self.cfg = cfg
+        self.auth = auth or AuthManager(cfg, CONFIG_PATH, demo=demo)
         super().__init__(addr, Handler)
 
 
@@ -3340,9 +3610,9 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             pass
 
-    def _json(self, obj, code: int = 200) -> None:
+    def _json(self, obj, code: int = 200, extra: dict | None = None) -> None:
         self._send(code, json.dumps(obj, ensure_ascii=False, default=str).encode("utf-8"),
-                   "application/json; charset=utf-8")
+                   "application/json; charset=utf-8", extra)
 
     def _read_json(self) -> dict:
         try:
@@ -3404,6 +3674,110 @@ class Handler(BaseHTTPRequestHandler):
             v = default
         return min(max(v, lo), hi)
 
+    # -- 登录态 -------------------------------------------------------------
+    # 未登录也能访问的路径：登录页及其所需静态资源、认证接口
+    PUBLIC_STATIC = {
+        "/static/theme.js": ("theme.js", "application/javascript; charset=utf-8"),
+        "/static/theme.css": ("theme.css", "text/css; charset=utf-8"),
+        "/static/auth.css": ("auth.css", "text/css; charset=utf-8"),
+        "/static/login.js": ("login.js", "application/javascript; charset=utf-8"),
+    }
+
+    def _cookies(self) -> dict[str, str]:
+        raw = self.headers.get("Cookie") or ""
+        out: dict[str, str] = {}
+        if not raw:
+            return out
+        try:
+            jar = SimpleCookie()
+            jar.load(raw)
+            for k, morsel in jar.items():
+                out[k] = morsel.value
+        except Exception:  # noqa: BLE001
+            pass
+        return out
+
+    def _is_authenticated(self) -> bool:
+        return self.server.auth.check_cookie(self._cookies().get(AUTH_COOKIE))
+
+    @staticmethod
+    def _cookie_header(value: str, max_age: int) -> str:
+        return f"{AUTH_COOKIE}={value}; Path=/; Max-Age={int(max_age)}; HttpOnly; SameSite=Lax"
+
+    def _auth_cookie_headers(self, value: str) -> dict:
+        return {"Set-Cookie": self._cookie_header(value, AUTH_TTL)}
+
+    def _redirect(self, location: str) -> None:
+        self._send(302, b"", "text/plain; charset=utf-8", {"Location": location})
+
+    def _client_key(self) -> str:
+        try:
+            return str(self.client_address[0])
+        except (TypeError, IndexError):
+            return "?"
+
+    def _auth_gate(self) -> bool:
+        """已登录返回 True；未登录时 API 返回 401 JSON、页面 302 到 /login，并返回 False。"""
+        if self._is_authenticated():
+            return True
+        parsed = urlparse(self.path)
+        if parsed.path.startswith("/api/"):
+            self._json({"error": "请先登录", "code": "login_required"}, 401)
+        else:
+            target = parsed.path or "/"
+            if parsed.query:
+                target += "?" + parsed.query
+            self._redirect("/login?next=" + quote(target, safe="/?=&"))
+        return False
+
+    def _auth_error(self, exc: AuthError) -> None:
+        body = {"error": exc.message, "code": exc.code}
+        body.update(exc.extra)
+        self._json(body, exc.status)
+
+    def _auth_login(self) -> None:
+        try:
+            data = self._read_json()
+            password = data.get("password")
+            if password is None:
+                password = ""
+            if not isinstance(password, str):
+                raise ValueError("密码格式不正确")
+            if len(password) > AUTH_MAX_PASSWORD + 64:
+                raise AuthError("bad_password", "密码不正确", 401)
+            res = self.server.auth.login(password, self._client_key())
+        except AuthError as exc:
+            self._auth_error(exc)
+            return
+        except ValueError as exc:
+            self._json({"error": str(exc), "code": "bad_request"}, 400)
+            return
+        cookie = res.pop("cookie")
+        self._json(res, 200, self._auth_cookie_headers(cookie))
+
+    def _auth_logout(self) -> None:
+        # 会话是无状态签名 Cookie：退出登录由服务器下发过期 Cookie，让当前浏览器立即丢弃
+        self._json({"ok": True}, 200, {"Set-Cookie": self._cookie_header("", 0)})
+
+    def _auth_change_password(self) -> None:
+        try:
+            data = self._read_json()
+            old = data.get("old_password")
+            new = data.get("new_password")
+            if old is None:
+                old = ""
+            if not isinstance(old, str) or not isinstance(new, str):
+                raise ValueError("密码格式不正确")
+            res = self.server.auth.change_password(old, new, self._client_key())
+        except AuthError as exc:
+            self._auth_error(exc)
+            return
+        except ValueError as exc:
+            self._json({"error": str(exc), "code": "bad_request"}, 400)
+            return
+        cookie = res.pop("cookie")
+        self._json(res, 200, self._auth_cookie_headers(cookie))
+
     # -- 路由 ---------------------------------------------------------------
     def do_GET(self):  # noqa: N802
         parsed = urlparse(self.path)
@@ -3411,6 +3785,27 @@ class Handler(BaseHTTPRequestHandler):
         qs = parse_qs(parsed.query)
         store = self.server.store
         now = int(time.time())
+
+        # 登录页：已登录用户直接跳回目标页
+        if path in ("/login", "/login.html"):
+            if self._is_authenticated():
+                self._redirect(_safe_next((qs.get("next") or ["/"])[0]))
+                return
+            self._serve_static("login.html", "text/html; charset=utf-8")
+            return
+        if path == "/favicon.ico":
+            self.send_response(204)
+            self.end_headers()
+            return
+        if path == "/api/auth/status":
+            self._json(self.server.auth.status_info(self._is_authenticated()))
+            return
+        if path in self.PUBLIC_STATIC:
+            name, ctype = self.PUBLIC_STATIC[path]
+            self._serve_static(name, ctype)
+            return
+        if not self._auth_gate():
+            return
 
         if path in ("/", "/index.html"):
             self._serve_static("index.html", "text/html; charset=utf-8")
@@ -3420,6 +3815,8 @@ class Handler(BaseHTTPRequestHandler):
             self._serve_static("control.html", "text/html; charset=utf-8")
         elif path in ("/files", "/files.html"):
             self._serve_static("files.html", "text/html; charset=utf-8")
+        elif path in ("/account", "/account.html"):
+            self._serve_static("account.html", "text/html; charset=utf-8")
         elif path == "/static/files.js":
             self._serve_static("files.js", "application/javascript; charset=utf-8")
         elif path == "/static/echarts.min.js":
@@ -3428,13 +3825,10 @@ class Handler(BaseHTTPRequestHandler):
             self._serve_static("printers.js", "application/javascript; charset=utf-8")
         elif path == "/static/control.js":
             self._serve_static("control.js", "application/javascript; charset=utf-8")
-        elif path == "/static/theme.js":
-            self._serve_static("theme.js", "application/javascript; charset=utf-8")
-        elif path == "/static/theme.css":
-            self._serve_static("theme.css", "text/css; charset=utf-8")
-        elif path == "/favicon.ico":
-            self.send_response(204)
-            self.end_headers()
+        elif path == "/static/account.js":
+            self._serve_static("account.js", "application/javascript; charset=utf-8")
+        elif path == "/static/auth.js":
+            self._serve_static("auth.js", "application/javascript; charset=utf-8")
         elif path == "/api/printers":
             self._json({"printers": self.server.manager.list_public(), "demo": self.server.demo})
         elif path == "/api/control":
@@ -3537,6 +3931,17 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):  # noqa: N802
         path = urlparse(self.path).path
+        if path == "/api/auth/login":
+            self._auth_login()
+            return
+        if path == "/api/auth/logout":
+            self._auth_logout()
+            return
+        if not self._auth_gate():
+            return
+        if path == "/api/auth/password":
+            self._auth_change_password()
+            return
         m_ctl = re.match(r"^/api/printers/([^/]+)/control$", path)
         if path == "/api/printers":
             try:
@@ -3581,6 +3986,8 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"error": "not found"}, 404)
 
     def do_PUT(self):  # noqa: N802
+        if not self._auth_gate():
+            return
         m = re.match(r"^/api/printers/([^/]+)$", urlparse(self.path).path)
         if not m:
             self._json({"error": "not found"}, 404)
@@ -3599,6 +4006,8 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"error": f"保存失败：{exc}"}, 500)
 
     def do_DELETE(self):  # noqa: N802
+        if not self._auth_gate():
+            return
         parsed = urlparse(self.path)
         m = re.match(r"^/api/printers/([^/]+)$", parsed.path)
         if not m:
@@ -3812,6 +4221,18 @@ def load_config(path: Path, port_override: int | None = None):
             if num is not None:
                 ct[k] = min(max(float(num), 0.0), hi)
         cfg["control"] = ct
+    ua = raw.get("auth")
+    if isinstance(ua, dict):
+        au = dict(cfg["auth"])
+        for k in ("password", "secret"):
+            v = ua.get(k)
+            if isinstance(v, str) and len(v) <= 4096:
+                au[k] = v
+        try:
+            au["updated"] = max(0, int(ua.get("updated") or 0))
+        except (TypeError, ValueError):
+            au["updated"] = 0
+        cfg["auth"] = au
     for k in ("poll_interval", "store_interval", "port", "retention_days"):
         if k in raw:
             try:
@@ -3860,37 +4281,26 @@ def load_config(path: Path, port_override: int | None = None):
     return cfg, migrated_legacy, changed
 
 
-def save_printers(path: Path, printers: list[dict], control: dict | None = None) -> None:
-    """把 printers 列表写回 config.json（原子写入，保留 alerts / thermo 等其他设置）。
-    control 不为 None 时一并写入 control 配置块（控制开关 / 限值）。"""
-    raw: dict = {}
+_CONFIG_LOCK = threading.RLock()        # config.json 读-改-写互斥（打印机管理 / 登录密码可能同时保存）
+CONFIG_ORDER = ["printers", "host", "port", "poll_interval", "store_interval", "retention_days",
+                "alerts", "thermo", "control", "auth"]
+
+
+def _read_config_raw(path: Path) -> dict:
+    """读取 config.json 原始字典（不合并默认值），供局部更新时保留其它设置。"""
     if path.is_file():
         try:
             data = json.loads(path.read_text(encoding="utf-8-sig"))
             if isinstance(data, dict):
-                raw = data
+                return data
         except (json.JSONDecodeError, OSError):
-            raw = {}
-    for k in ("ip", "serial", "access_code"):
-        raw.pop(k, None)          # 旧版单机凭据已迁入 printers，移除顶层副本
-    raw.setdefault("host", "0.0.0.0")
-    raw.setdefault("port", 8080)
-    raw.setdefault("poll_interval", 15)
-    raw.setdefault("store_interval", 30)
-    raw.setdefault("retention_days", 0)
-    raw.setdefault("alerts", copy.deepcopy(DEFAULT_ALERT_CONFIG))
-    raw.setdefault("thermo", copy.deepcopy(DEFAULT_THERMO_CONFIG))
-    ctl = copy.deepcopy(DEFAULT_CONTROL_CONFIG)
-    if isinstance(raw.get("control"), dict):
-        ctl.update({k: v for k, v in raw["control"].items() if k in ctl})
-    if control is not None:
-        ctl.update({k: control[k] for k in ctl if k in control})
-    raw["control"] = ctl
-    raw["printers"] = [dict(p) for p in printers]
-    # 固定键顺序，便于阅读
-    order = ["printers", "host", "port", "poll_interval", "store_interval", "retention_days",
-             "alerts", "thermo", "control"]
-    ordered = {k: raw[k] for k in order if k in raw}
+            pass
+    return {}
+
+
+def _write_config_file(path: Path, raw: dict) -> None:
+    """原子写入 config.json（先写 .tmp 再替换，权限尽量设为 0600），固定键顺序便于阅读。"""
+    ordered = {k: raw[k] for k in CONFIG_ORDER if k in raw}
     for k, v in raw.items():
         if k not in ordered:
             ordered[k] = v
@@ -3902,6 +4312,44 @@ def save_printers(path: Path, printers: list[dict], control: dict | None = None)
     except OSError:
         pass
     os.replace(tmp, path)
+
+
+def save_printers(path: Path, printers: list[dict], control: dict | None = None) -> None:
+    """把 printers 列表写回 config.json（原子写入，保留 alerts / thermo / auth 等其他设置）。
+    control 不为 None 时一并写入 control 配置块（控制开关 / 限值）。"""
+    with _CONFIG_LOCK:
+        raw = _read_config_raw(path)
+        for k in ("ip", "serial", "access_code"):
+            raw.pop(k, None)          # 旧版单机凭据已迁入 printers，移除顶层副本
+        raw.setdefault("host", "0.0.0.0")
+        raw.setdefault("port", 8080)
+        raw.setdefault("poll_interval", 15)
+        raw.setdefault("store_interval", 30)
+        raw.setdefault("retention_days", 0)
+        raw.setdefault("alerts", copy.deepcopy(DEFAULT_ALERT_CONFIG))
+        raw.setdefault("thermo", copy.deepcopy(DEFAULT_THERMO_CONFIG))
+        raw.setdefault("auth", copy.deepcopy(DEFAULT_AUTH_CONFIG))
+        ctl = copy.deepcopy(DEFAULT_CONTROL_CONFIG)
+        if isinstance(raw.get("control"), dict):
+            ctl.update({k: v for k, v in raw["control"].items() if k in ctl})
+        if control is not None:
+            ctl.update({k: control[k] for k in ctl if k in control})
+        raw["control"] = ctl
+        raw["printers"] = [dict(p) for p in printers]
+        _write_config_file(path, raw)
+
+
+def save_auth(path: Path, auth: dict) -> None:
+    """把 auth 块写回 config.json（原子写入，保留 printers 等其它设置）。"""
+    with _CONFIG_LOCK:
+        raw = _read_config_raw(path)
+        raw["auth"] = {
+            "password": str(auth.get("password") or ""),
+            "secret": str(auth.get("secret") or ""),
+            "updated": int(auth.get("updated") or 0),
+        }
+        path.parent.mkdir(parents=True, exist_ok=True)
+        _write_config_file(path, raw)
 
 
 _DISCOVER_LOCK = threading.Lock()
@@ -4352,17 +4800,23 @@ def main(argv=None) -> int:
     manager = PrinterManager(store, cfg, config_path, demo=args.demo)
     manager.start_all()
 
+    auth = AuthManager(cfg, config_path, demo=args.demo)
     port = int(cfg["port"])
-    server = HttpServer((cfg["host"], port), manager, store, args.demo, cfg)
+    server = HttpServer((cfg["host"], port), manager, store, args.demo, cfg, auth)
     ip = lan_ip()
     print("=" * 60)
-    print("  拓竹打印机温度计已启动" + ("（演示模式）" if args.demo else ""))
-    print(f"  本机访问 : http://127.0.0.1:{port}/        （总览）")
+    print("  局域网多3D打印机管理系统已启动" + ("（演示模式）" if args.demo else ""))
+    print(f"  本机访问 : http://127.0.0.1:{port}/        （总览；首次打开先进入登录页）")
     print(f"             http://127.0.0.1:{port}/thermo  （温度计）")
     print(f"             http://127.0.0.1:{port}/control （{'控制，演示模式不可用' if args.demo else '控制，默认关闭，需在页面开启'}）")
     print(f"             http://127.0.0.1:{port}/files   （存储卡，只读浏览 / 下载）")
+    print(f"             http://127.0.0.1:{port}/account （账户，设置 / 修改密码、退出登录）")
     if cfg["host"] in ("0.0.0.0", "::"):
         print(f"  局域网访问 : http://{ip}:{port}/   （同一 Wi-Fi / 局域网内的手机、电脑打开）")
+    if auth.password_set:
+        print("  访问密码 : 已设置（登录页需输入密码；登录后可在「账户」修改或退出）")
+    else:
+        print("  访问密码 : 尚未设置（首次登录无需密码，登录后请到「账户」设置）")
     if args.demo:
         print("  演示打印机 : 2 台（「演示机 · 客厅」A1；未命名 A1 mini）")
     else:
