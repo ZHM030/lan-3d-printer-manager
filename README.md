@@ -43,7 +43,7 @@
   </tr>
 </table>
 
-更多截图见 `docs/`：`preview-thermo-ambient.png`（温度计 · 室温模式）、`preview-control-gate.png`（控制功能默认未开启的说明页）、`preview-scan.png`（添加弹窗里扫描局域网、自动勾选并补填访问码）、`preview-onboard.png`（首次启动、还没有打印机时的引导）、`preview-add-modal.png`（添加打印机表单）、`preview-overview-mini.png`（未命名打印机显示实时识别到的型号）、`preview-control.png`（暗色控制页）、`preview-thermo.png`（暗色温度计）、`preview-files-dark.png`（暗色存储卡页）、`preview-files-pager-light.png`（分页栏）、`preview-files-mobile-pager-light.png`（手机端分页栏）、`preview-control-light.png` 等。
+更多截图见 `docs/`：`preview-thermo-ambient.png`（温度计 · 室温模式）、`preview-control-gate.png`（控制功能默认未开启的说明页）、`preview-scan.png`（添加弹窗里扫描局域网、自动勾选并补填访问码）、`preview-onboard.png`（首次启动、还没有打印机时的引导）、`preview-add-modal.png`（添加打印机表单）、`preview-overview-mini.png`（未命名打印机显示实时识别到的型号）、`preview-control.png`（暗色控制页）、`preview-thermo.png`（暗色温度计）、`preview-files-dark.png`（暗色存储卡页）、`preview-files-pager-light.png`（分页栏）、`preview-files-mobile-pager-light.png`（手机端分页栏）等。
 
 ---
 
