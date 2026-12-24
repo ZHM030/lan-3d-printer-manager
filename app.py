@@ -3829,6 +3829,8 @@ class Handler(BaseHTTPRequestHandler):
             self._serve_static("account.js", "application/javascript; charset=utf-8")
         elif path == "/static/auth.js":
             self._serve_static("auth.js", "application/javascript; charset=utf-8")
+        elif path == "/static/topbar.css":
+            self._serve_static("topbar.css", "text/css; charset=utf-8")
         elif path == "/api/printers":
             self._json({"printers": self.server.manager.list_public(), "demo": self.server.demo})
         elif path == "/api/control":

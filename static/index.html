@@ -42,20 +42,7 @@
   [hidden]{display:none !important}
   .wrap{max-width:var(--maxw);margin:0 auto;padding:0 20px 40px}
 
-  /* ---------- 顶栏 ---------- */
-  header{display:flex;align-items:center;gap:14px;padding:22px 2px 16px;flex-wrap:wrap}
-  .brand{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600;letter-spacing:.02em}
-  .dot{width:9px;height:9px;border-radius:50%;background:var(--faint);flex:none;transition:background .3s, box-shadow .3s}
-  .dot.ok{background:var(--ok);box-shadow:0 0 0 4px rgba(49,209,139,.14),0 0 14px rgba(49,209,139,.55)}
-  .dot.warn{background:var(--warn);box-shadow:0 0 0 4px rgba(255,190,61,.14),0 0 12px rgba(255,190,61,.45)}
-  .dot.bad{background:var(--bad);box-shadow:0 0 0 4px rgba(255,93,93,.14)}
-  .nav{display:flex;gap:2px;padding:3px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--line);margin-left:8px}
-  .nav a{text-decoration:none;color:var(--muted);font-size:12.5px;padding:6px 14px;border-radius:9px;transition:background .18s,color .18s;white-space:nowrap}
-  .nav a:hover{color:var(--text)}
-  .nav a.active{background:rgba(255,255,255,.11);color:var(--text);font-weight:600}
-  .head-right{display:flex;align-items:center;gap:12px;font-size:12.5px;color:var(--muted);margin-left:auto;font-variant-numeric:tabular-nums}
-  .chip{font-size:11px;padding:3px 9px;border-radius:999px;border:1px solid rgba(255,190,61,.35);color:var(--warn);background:rgba(255,190,61,.08);letter-spacing:.04em}
-  .clock{color:var(--faint)}
+  /* ---------- 顶栏：五页统一，见 /static/topbar.css ---------- */
 
   /* ---------- 通用卡片 / 横幅 ---------- */
   .card{
@@ -217,9 +204,6 @@
   }
   @media (max-width:860px){
     .wrap{padding:0 14px 32px}
-    header{padding:16px 2px 12px;gap:10px}
-    .nav{margin-left:0;order:3}
-    .head-right{font-size:12px;gap:8px}
     .status-card{padding:18px 16px 16px}
     .chart-card,.pad{padding:18px 14px 12px}
     .chart-head{gap:10px}
@@ -231,7 +215,6 @@
     .stat-meta{margin-left:0;width:100%}
     #chart{height:300px}
     #dailyChart{height:210px}
-    .clock{display:none}
     .sum b{font-size:16px}
     .al-item{flex-wrap:wrap}
     .al-meta{width:100%;text-align:left;padding-left:19px}
@@ -243,6 +226,7 @@
     .s-pct b{font-size:24px}
   }
 </style>
+<link rel="stylesheet" href="/static/topbar.css">
 <link rel="stylesheet" href="/static/theme.css">
 <script src="/static/theme.js"></script>
 <script src="/static/auth.js"></script>
