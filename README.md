@@ -1,4 +1,4 @@
-# 局网多3D打印机管理系统（Bambu Thermo）
+# 局域网多3D打印机管理系统（Bambu Thermo）
 
 [![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B-3776AB?logo=python&logoColor=white)](#5-运行)
 [![paho-mqtt 2.x](https://img.shields.io/badge/paho--mqtt-2.x-00ae42)](requirements.txt)
