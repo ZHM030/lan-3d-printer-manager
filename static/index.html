@@ -132,6 +132,8 @@
   .stat-meta{color:var(--faint);font-size:12px;margin-left:auto}
   .chart-wrap{position:relative;margin:6px -6px 0}
   #chart{width:100%;height:380px}
+  .seg-labels{position:absolute;left:0;right:0;top:0;height:0;pointer-events:none;z-index:2}
+  .seg-labels span{position:absolute;white-space:nowrap;font-size:10px;line-height:12px;letter-spacing:.01em;font-variant-numeric:tabular-nums}
   .empty{
     position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
     color:var(--faint);font-size:13px;letter-spacing:.03em;pointer-events:none;text-align:center;padding:0 24px;
@@ -327,6 +329,7 @@
     <div class="stats" id="stats"></div>
     <div class="chart-wrap">
       <div id="chart"></div>
+      <div id="segLabels" class="seg-labels" aria-hidden="true"></div>
       <div class="empty" id="empty">正在加载…</div>
     </div>
   </section>
@@ -682,20 +685,10 @@
       if (p[2] !== null && p[2] !== undefined) bed.push([p[0], p[2]]);
     }
     var areas = [];
-    var showLabel = hours <= 24 && (segments || []).length <= 12;
     (segments || []).forEach(function (s) {
-      var name = s.name || '打印';
-      if (name.length > 10) name = name.slice(0, 9) + '…';
+      // 标签不交给 ECharts 画（窄时段会互相重叠并被曲线遮挡），改由 renderSegLabels 按像素宽度排版
       areas.push([
-        {
-          xAxis: s.start,
-          itemStyle: { color: s.ongoing ? C.segOngoing : C.segDone },
-          label: {
-            show: showLabel, position: 'insideTop', distance: 5,
-            color: s.ongoing ? C.segLabelOngoing : C.segLabelDone,
-            fontSize: 10, formatter: (s.ongoing ? '● 打印中 · ' : '打印 · ') + name
-          }
-        },
+        { xAxis: s.start, itemStyle: { color: s.ongoing ? C.segOngoing : C.segDone } },
         { xAxis: s.end }
       ]);
     });
@@ -800,12 +793,84 @@
       '<span class="stat"><i class="sw print"></i>底色块 = 打印时段</span>' + meta;
   }
 
+  /* 打印时段标签：画在曲线区上方那条留白里，按各时段实际像素宽度截断；
+     过窄或不重要的标签直接不显示，相邻时段绝不互相遮挡（完整任务名见悬浮提示与打印任务表）。 */
+  var _segMeasureCtx = null;
+  function segTextWidth(text) {
+    if (!_segMeasureCtx) _segMeasureCtx = document.createElement('canvas').getContext('2d');
+    _segMeasureCtx.font = '10px sans-serif';
+    return _segMeasureCtx.measureText(text).width;
+  }
+  function fitSegText(text, maxW) {
+    if (maxW < 20) return '';
+    if (segTextWidth(text) <= maxW) return text;
+    var lo = 0, hi = text.length - 1;
+    while (lo < hi) {
+      var mid = Math.ceil((lo + hi) / 2);
+      if (segTextWidth(text.slice(0, mid).replace(/\s+$/, '') + '…') <= maxW) lo = mid; else hi = mid - 1;
+    }
+    if (lo <= 0) return '';
+    var out = text.slice(0, lo).replace(/\s+$/, '') + '…';
+    // 至少露出两个有效字符，否则宁可不显示（只剩「打…」「● …」没有意义）
+    if (out.replace(/[●…\s·]/g, '').length < 2) return '';
+    return out;
+  }
+  function chartGridRect() {
+    try {
+      var grid = chart && chart.getModel().getComponent('grid');
+      var rect = grid && grid.coordinateSystem && grid.coordinateSystem.getRect();
+      if (rect && isFinite(rect.x) && isFinite(rect.y) && rect.width > 0) return rect;
+    } catch (e) { /* 布局未就绪 */ }
+    return null;
+  }
+  function renderSegLabels() {
+    var box = $('segLabels');
+    if (!box) return;
+    box.innerHTML = '';
+    if (!chart || !chartPoints.length || !chartSegs.length || rangeHours > 24 || chartSegs.length > 12) return;
+    var rect = chartGridRect();
+    if (!rect) return;
+    var C = chartColors();
+    var x0 = rect.x, x1 = rect.x + rect.width;
+    var top = Math.max(2, rect.y - 17);
+    var cursor = -Infinity;   // 上一个标签的右边缘，防止重叠时段互相压字
+    var frag = document.createDocumentFragment();
+    chartSegs.forEach(function (s) {
+      if (!isFinite(s.start) || !isFinite(s.end)) return;
+      var a = chart.convertToPixel({ xAxisIndex: 0 }, s.start);
+      var b = chart.convertToPixel({ xAxisIndex: 0 }, s.end);
+      if (typeof a !== 'number' || typeof b !== 'number' || !isFinite(a) || !isFinite(b)) return;
+      var left = Math.max(a, x0), right = Math.min(b, x1);
+      if (right <= x0 || left >= x1 || right - left < 40) return;   // 完全在窗口外或太窄
+      var startX = Math.max(left, cursor + 6) + 4;
+      var maxW = right - startX - 4;
+      var base = s.ongoing ? '● 打印中' : '打印';
+      var name = s.name || '';
+      var full = name ? base + ' · ' + name : base;
+      // 放得下完整标签就显示「打印 · 完整任务名」；放不下时优先保住任务名（去掉「打印 · 」前缀多显示几个字），
+      // 免得出现「打印 ·…」这种没信息量的截断
+      var txt = (name && segTextWidth(full) <= maxW)
+        ? full
+        : fitSegText(name ? ((s.ongoing ? '● ' : '') + name) : base, maxW);
+      if (!txt) return;
+      var span = document.createElement('span');
+      span.textContent = txt;
+      span.style.left = Math.round(startX) + 'px';
+      span.style.top = Math.round(top) + 'px';
+      span.style.color = s.ongoing ? C.segLabelOngoing : C.segLabelDone;
+      frag.appendChild(span);
+      cursor = startX + segTextWidth(txt);
+    });
+    box.appendChild(frag);
+  }
+
   function renderChart(hist) {
     var points = (hist && hist.points) || [];
     chartPoints = points;
     chartSegs = (hist && hist.segments) || [];
     if (!chart) return;
     chart.setOption(buildChartOption(chartPoints, rangeHours, chartSegs), { notMerge: true });
+    renderSegLabels();
     if (!points.length) {
       emptyEl.textContent = '这个时间段还没有采样数据，采集开始后几分钟内就会出现曲线';
       emptyEl.hidden = false;
@@ -1120,10 +1185,11 @@
     if (window.echarts) {
       chart = echarts.init($('chart'), null, { renderer: 'canvas' });
       dailyChart = echarts.init($('dailyChart'), null, { renderer: 'canvas' });
-      window.addEventListener('resize', function () { chart.resize(); dailyChart.resize(); });
+      window.addEventListener('resize', function () { chart.resize(); dailyChart.resize(); renderSegLabels(); });
       window.addEventListener('bambu-theme-change', function () {
         chart.setOption(buildChartOption(chartPoints, rangeHours, chartSegs), { notMerge: true });
         dailyChart.setOption(buildDailyOption(dailyRows), { notMerge: true });
+        renderSegLabels();
       });
     } else {
       emptyEl.textContent = '图表库缺失：static/echarts.min.js 未找到';
