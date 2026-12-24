@@ -194,6 +194,18 @@ if [ "$APP_DIR" != "/usr/share/bambu-thermo" ] || [ "$ETC_DIR" != "/etc/bambu-th
   fi
 fi
 
+# LuCI「服务」菜单入口（装了 LuCI 才加，点击跳转到本系统端口）
+LUCI_CTRL="/usr/lib/lua/luci/controller/bambu-thermo.lua"
+if [ -d "/usr/lib/lua/luci/controller" ]; then
+  cp "$SRC_DIR/deploy/openwrt/luci-controller.lua" "$LUCI_CTRL"
+  chmod 644 "$LUCI_CTRL"
+  rm -f /tmp/luci-indexcache /tmp/luci-indexcache.*
+  if [ -x "/etc/init.d/uhttpd" ]; then
+    /etc/init.d/uhttpd restart >/dev/null 2>&1 || true
+  fi
+  echo "      已添加 LuCI「服务」菜单入口：$LUCI_CTRL"
+fi
+
 # ---------------------------------------------------------------- 5. 启动
 echo "[5/6] 设为开机自启并启动 ..."
 "/etc/init.d/$APP_NAME" enable

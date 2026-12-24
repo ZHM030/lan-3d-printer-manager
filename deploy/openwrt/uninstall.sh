@@ -52,6 +52,13 @@ else
   echo "程序目录不存在（跳过）：$APP_DIR"
 fi
 
+if [ -f "/usr/lib/lua/luci/controller/bambu-thermo.lua" ]; then
+  rm -f "/usr/lib/lua/luci/controller/bambu-thermo.lua"
+  rm -f /tmp/luci-indexcache /tmp/luci-indexcache.*
+  [ -x "/etc/init.d/uhttpd" ] && /etc/init.d/uhttpd restart >/dev/null 2>&1 || true
+  echo "已删除 LuCI「服务」菜单入口"
+fi
+
 if [ "$PURGE" -eq 1 ]; then
   rm -rf "$ETC_DIR"
   rm -f "/etc/config/$APP_NAME"

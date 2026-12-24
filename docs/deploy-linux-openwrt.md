@@ -281,6 +281,24 @@ python3 -c "import socket; s=socket.create_connection(('127.0.0.1', 8080), 2); s
   ```
   或者用 `vi /etc/bambu-thermo/config.json` 把 `auth` 里的 `password` 改成 `""`（或整块删除 `auth`）。重启后回到首次免密，旧设备的登录全部失效，再进「账户」设置新密码即可。
 
+### 3.8 LuCI「服务」菜单入口
+
+安装脚本检测到 `/usr/lib/lua/luci/controller` 存在时，会安装 `deploy/openwrt/luci-controller.lua` 到 `/usr/lib/lua/luci/controller/bambu-thermo.lua`，并清理 LuCI 索引缓存、重启 `uhttpd`。登录 LuCI 后，「服务」菜单下会出现「局域网多3D打印机管理系统」，点击跳转到 `http://<当前主机>:<UCI port>/`（默认 8080，跟随 `/etc/config/bambu-thermo` 的 `port` 设置）。卸载脚本会删除该文件并刷新缓存。若用的是新版菜单 JSON 机制（`/usr/share/luci/menu.d`），可在该目录自行添加等效入口。
+
+### 3.9 打印机连在上级路由的另一网段（端口映射）
+
+当 OpenWrt 在 `192.168.5.0/24`、打印机在上级路由的 `192.168.1.0/24` 且两级路由间做了 NAT / 防火墙隔离时，给打印机另接一个网段或改 Wi-Fi 往往不可行（打印机无网口、OpenWrt 无无线）。此时可在**上级路由**上把以下 TCP 端口转发到打印机 IP（假设上级路由 WAN IP 为 `192.168.5.120`、打印机为 `192.168.1.107`）：
+
+| 端口 | 用途 |
+| --- | --- |
+| `8883` | MQTT 状态采集与控制 |
+| `990` | FTPS 隐式 TLS 控制通道（存储卡） |
+| `2024`、`2025` | FTPS PASV 被动数据端口（A1 实测固定这两个；不映射会导致目录列表 / 下载超时） |
+
+- 上级路由 WAN 口与 OpenWrt `br-lan` 同网段时，**不需要**在 OpenWrt 添加 `192.168.1.0/24` 静态路由：网页添加打印机把 IP 填 `192.168.5.120` 即可，序列号与访问码不变。
+- 建议用上级路由的静态端口转发（重启后保留）；UPnP 映射在路由器重启后可能失效，且 TP-Link 实测要求外部端口 = 内部端口。
+- SSDP 扫描不跨网段，需手动填写 IP；填好后点「测试连接」应返回型号与实时温度，存储卡页也能列出目录。
+
 ## 4. 跨平台行为说明
 
 - **优雅退出**：`SIGTERM`（`systemctl stop`、`/etc/init.d/bambu-thermo stop`、`Ctrl+C`）会被转换为退出信号，`serve_forever` 退出后执行收尾：停止所有打印机采集线程、关闭 HTTP 服务、对 SQLite 执行 `PRAGMA wal_checkpoint(TRUNCATE)` 并关闭连接。不会留下未合并的 WAL（下次启动也可自动恢复）。
