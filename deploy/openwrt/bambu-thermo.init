@@ -1,0 +1,68 @@
+#!/bin/sh /etc/rc.common
+# 拓竹打印机温度计 · OpenWrt procd 服务脚本
+# 安装位置：/etc/init.d/bambu-thermo（由 deploy/openwrt/install.sh 复制）
+# 配置：/etc/config/bambu-thermo（UCI）+ /etc/bambu-thermo/config.json（网页维护的打印机列表）
+# 常用：/etc/init.d/bambu-thermo start|stop|restart|reload|enable|disable
+
+USE_PROCD=1
+START=95
+STOP=10
+
+APP_NAME="bambu-thermo"
+APP_DIR="/usr/share/bambu-thermo"
+PROG="$APP_DIR/app.py"
+PYTHON="${PYTHON:-/usr/bin/python3}"
+
+start_service() {
+	config_load "$APP_NAME"
+
+	local enabled host port cfg db extra
+	config_get_bool enabled main enabled 1
+	[ "$enabled" = "1" ] || return 0
+
+	config_get host main host ""
+	config_get port main port ""
+	config_get cfg main config "/etc/bambu-thermo/config.json"
+	config_get db main db "/etc/bambu-thermo/temperatures.db"
+	config_get extra main extra_args ""
+
+	if [ ! -f "$PROG" ]; then
+		logger -t "$APP_NAME" "找不到程序文件 $PROG，请先运行 deploy/openwrt/install.sh"
+		return 1
+	fi
+	if [ ! -x "$PYTHON" ]; then
+		logger -t "$APP_NAME" "找不到 Python 解释器 $PYTHON，请先安装 python3-light python3-openssl python3-sqlite3 python3-paho-mqtt"
+		return 1
+	fi
+
+	# 配置文件 / 数据库所在目录可能被 UCI 改到 USB 存储等位置，启动前确保存在
+	mkdir -p "$(dirname "$cfg")" "$(dirname "$db")"
+
+	procd_open_instance
+	procd_set_param command "$PYTHON" "$PROG" --config "$cfg" --db "$db"
+	# host / port 未在 UCI 中设置时，使用 config.json 里的配置（默认 0.0.0.0:8080）
+	[ -n "$host" ] && procd_append_param command --host "$host"
+	[ -n "$port" ] && procd_append_param command --port "$port"
+	# 额外参数（例如 option extra_args '--demo'，一般留空）
+	[ -n "$extra" ] && procd_append_param command $extra
+
+	procd_set_param respawn 3600 5 5
+	procd_set_param term_timeout 15
+	procd_set_param stdout 1
+	procd_set_param stderr 1
+	procd_close_instance
+}
+
+stop_service() {
+	# procd 会先发 SIGTERM，程序收到后停采集线程、把 SQLite WAL 合并回主库再退出
+	:
+}
+
+reload_service() {
+	stop
+	start
+}
+
+service_triggers() {
+	procd_add_reload_trigger "$APP_NAME"
+}

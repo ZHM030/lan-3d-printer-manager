@@ -1,0 +1,15 @@
+# 运行期数据与本机配置（含访问码、序列号、局域网 IP），不要提交到版本库
+data/
+config.json
+config.bak-*.json
+config.json.bak-*.json
+*.db
+*.db-wal
+*.db-shm
+__pycache__/
+*.pyc
+
+# 编辑器 / 系统 / 预览元数据
+.DS_Store
+Thumbs.db
+*.miora

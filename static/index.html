@@ -1,0 +1,1165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0e14">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>局网多3D打印机管理系统 · 总览</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%96%A8%3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#0a0e14;
+    --line:rgba(255,255,255,.075);
+    --line-strong:rgba(255,255,255,.12);
+    --text:#eef2f6;
+    --muted:#8d9aa9;
+    --faint:#5f6b7a;
+    --hot:#ff8a3d;
+    --cool:#3fb8ff;
+    --ok:#31d18b;
+    --warn:#ffbe3d;
+    --bad:#ff5d5d;
+    --radius:22px;
+    --maxw:1140px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    min-height:100vh;
+    color:var(--text);
+    font-family:"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,-apple-system,sans-serif;
+    background:
+      radial-gradient(1100px 560px at 8% -8%, rgba(255,138,61,.13), transparent 62%),
+      radial-gradient(900px 520px at 100% 0%, rgba(63,184,255,.10), transparent 58%),
+      radial-gradient(700px 500px at 50% 115%, rgba(49,209,139,.05), transparent 60%),
+      var(--bg);
+    background-attachment:fixed;
+    -webkit-font-smoothing:antialiased;
+  }
+  [hidden]{display:none !important}
+  .wrap{max-width:var(--maxw);margin:0 auto;padding:0 20px 40px}
+
+  /* ---------- 顶栏 ---------- */
+  header{display:flex;align-items:center;gap:14px;padding:22px 2px 16px;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600;letter-spacing:.02em}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--faint);flex:none;transition:background .3s, box-shadow .3s}
+  .dot.ok{background:var(--ok);box-shadow:0 0 0 4px rgba(49,209,139,.14),0 0 14px rgba(49,209,139,.55)}
+  .dot.warn{background:var(--warn);box-shadow:0 0 0 4px rgba(255,190,61,.14),0 0 12px rgba(255,190,61,.45)}
+  .dot.bad{background:var(--bad);box-shadow:0 0 0 4px rgba(255,93,93,.14)}
+  .nav{display:flex;gap:2px;padding:3px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--line);margin-left:8px}
+  .nav a{text-decoration:none;color:var(--muted);font-size:12.5px;padding:6px 14px;border-radius:9px;transition:background .18s,color .18s;white-space:nowrap}
+  .nav a:hover{color:var(--text)}
+  .nav a.active{background:rgba(255,255,255,.11);color:var(--text);font-weight:600}
+  .head-right{display:flex;align-items:center;gap:12px;font-size:12.5px;color:var(--muted);margin-left:auto;font-variant-numeric:tabular-nums}
+  .chip{font-size:11px;padding:3px 9px;border-radius:999px;border:1px solid rgba(255,190,61,.35);color:var(--warn);background:rgba(255,190,61,.08);letter-spacing:.04em}
+  .clock{color:var(--faint)}
+
+  /* ---------- 通用卡片 / 横幅 ---------- */
+  .card{
+    background:linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.022));
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    box-shadow:0 24px 60px -28px rgba(0,0,0,.75), inset 0 1px 0 rgba(255,255,255,.05);
+    backdrop-filter:blur(10px);
+  }
+  .section{margin-top:16px}
+  .banner{
+    display:flex;gap:10px;align-items:flex-start;
+    margin:0 0 12px;padding:12px 16px;border-radius:14px;font-size:13px;line-height:1.55;
+    color:#ffc9c9;background:rgba(255,93,93,.09);border:1px solid rgba(255,93,93,.28);
+  }
+  .banner b{flex:none;color:#ff9f9f}
+  .banner.warn{color:#ffe1a8;background:rgba(255,190,61,.08);border-color:rgba(255,190,61,.28)}
+  .banner.warn b{color:#ffd27a}
+  #alertBanners{margin-bottom:2px}
+
+  /* ---------- 状态卡 ---------- */
+  .status-card{padding:24px 26px 22px}
+  .s-top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+  .pill{
+    font-size:13px;font-weight:600;padding:6px 14px;border-radius:999px;letter-spacing:.05em;
+    background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--muted);flex:none;
+  }
+  .pill.running{color:#ffb27a;background:rgba(255,138,61,.13);border-color:rgba(255,138,61,.42)}
+  .pill.idle{color:#8fe8c0;background:rgba(49,209,139,.10);border-color:rgba(49,209,139,.32)}
+  .pill.pause{color:#ffd27a;background:rgba(255,190,61,.10);border-color:rgba(255,190,61,.35)}
+  .pill.finish{color:#8fd6ff;background:rgba(63,184,255,.10);border-color:rgba(63,184,255,.32)}
+  .pill.failed{color:#ff9f9f;background:rgba(255,93,93,.12);border-color:rgba(255,93,93,.4)}
+  .s-task{font-size:15px;font-weight:600;letter-spacing:.01em;min-width:0;overflow-wrap:anywhere}
+  .s-pct{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--muted);font-size:13px;white-space:nowrap}
+  .s-pct b{font-size:30px;font-weight:650;color:var(--text);letter-spacing:-.02em}
+  .s-pct i{font-style:normal;font-size:13px;margin-left:2px}
+  .progress{height:8px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden;margin:0 0 20px}
+  .progress i{display:block;height:100%;width:0%;border-radius:99px;background:linear-gradient(90deg,#ff8a3d,#ffbe3d);transition:width .6s ease}
+  .metric-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+  .m{background:rgba(255,255,255,.035);border:1px solid var(--line);border-radius:13px;padding:11px 13px;min-width:0}
+  .m.m-hot{background:rgba(255,138,61,.07);border-color:rgba(255,138,61,.22)}
+  .m.m-cool{background:rgba(63,184,255,.06);border-color:rgba(63,184,255,.2)}
+  .m-hot b{color:#ffb27a}
+  .m-cool b{color:#8fd6ff}
+  .m span{display:block;font-size:11px;color:var(--muted);letter-spacing:.05em;margin-bottom:4px}
+  .m b{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+  .ams-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center;font-size:12px;color:var(--muted)}
+  .ams-chip{display:inline-flex;align-items:center;gap:7px;padding:5px 11px;border-radius:9px;background:rgba(255,255,255,.04);border:1px solid var(--line);white-space:nowrap}
+  .ams-chip i.sw2{width:9px;height:9px;border-radius:50%;border:1px solid rgba(255,255,255,.25);flex:none}
+  .err-box{margin-top:12px;padding:11px 14px;border-radius:12px;background:rgba(255,93,93,.09);border:1px solid rgba(255,93,93,.28);color:#ffc9c9;font-size:12.5px;line-height:1.65;overflow-wrap:anywhere}
+  .err-box b{color:#ff9f9f}
+
+  /* ---------- 曲线卡 ---------- */
+  .chart-card{padding:22px 24px 14px}
+  .chart-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .chart-head h2{margin:0;font-size:15px;font-weight:600;letter-spacing:.03em;margin-right:auto}
+  .chart-head h2 small{font-weight:500;color:var(--faint);font-size:11.5px;margin-left:8px;letter-spacing:.02em}
+  .tabs{display:flex;gap:2px;padding:4px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
+  .tabs button{
+    appearance:none;border:0;background:transparent;color:var(--muted);
+    font:inherit;font-size:12.5px;padding:6px 12px;border-radius:9px;cursor:pointer;
+    transition:background .18s, color .18s;white-space:nowrap;
+  }
+  .tabs button:hover{color:var(--text)}
+  .tabs button.active{background:rgba(255,255,255,.11);color:var(--text);font-weight:600}
+  .btn{
+    display:inline-flex;align-items:center;gap:6px;
+    font-size:12.5px;color:var(--muted);text-decoration:none;
+    padding:7px 13px;border-radius:10px;border:1px solid var(--line);background:transparent;cursor:pointer;font-family:inherit;
+    transition:color .18s, border-color .18s, background .18s;white-space:nowrap;
+  }
+  .btn:hover{color:var(--text);border-color:var(--line-strong);background:rgba(255,255,255,.04)}
+  .btn svg{width:13px;height:13px;flex:none}
+  .btn[disabled]{opacity:.6;cursor:default}
+
+  .stats{
+    display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;
+    margin:16px 2px 4px;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums;
+  }
+  .stat{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+  .stat b{color:var(--text);font-weight:600}
+  .stat em{font-style:normal;color:var(--faint);margin-left:1px}
+  .sw{width:8px;height:8px;border-radius:50%;flex:none}
+  .sw.hot{background:var(--hot)}
+  .sw.cool{background:var(--cool)}
+  .sw.print{background:rgba(150,180,220,.55);border-radius:2px;width:11px;height:8px}
+  .stat-meta{color:var(--faint);font-size:12px;margin-left:auto}
+  .chart-wrap{position:relative;margin:6px -6px 0}
+  #chart{width:100%;height:380px}
+  .empty{
+    position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    color:var(--faint);font-size:13px;letter-spacing:.03em;pointer-events:none;text-align:center;padding:0 24px;
+  }
+
+  /* ---------- 运行统计 ---------- */
+  .pad{padding:22px 24px 18px}
+  .sum-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:16px 0 6px}
+  .sum{background:rgba(255,255,255,.035);border:1px solid var(--line);border-radius:13px;padding:12px 14px;min-width:0}
+  .sum span{display:block;font-size:11px;color:var(--muted);letter-spacing:.05em;margin-bottom:5px}
+  .sum b{font-size:19px;font-weight:600;letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap;display:block;overflow:hidden;text-overflow:ellipsis}
+  .sum b i{font-style:normal;font-size:11.5px;font-weight:500;color:var(--faint);margin-left:2px}
+  #dailyChart{width:100%;height:230px;margin-top:4px}
+
+  /* ---------- 任务表 ---------- */
+  .tbl-wrap{overflow-x:auto;margin-top:12px;-webkit-overflow-scrolling:touch}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th{text-align:left;color:var(--faint);font-weight:500;letter-spacing:.05em;font-size:11px;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+  td{padding:10px;border-bottom:1px solid rgba(255,255,255,.045);color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+  td.name{color:var(--text);font-weight:550;max-width:220px;overflow:hidden;text-overflow:ellipsis}
+  tr:last-child td{border-bottom:0}
+  td.none{text-align:center;color:var(--faint);padding:22px 10px}
+  .tag{font-size:11px;padding:2px 9px;border-radius:999px;font-weight:600;letter-spacing:.03em}
+  .tag.ok{color:#8fe8c0;background:rgba(49,209,139,.12);border:1px solid rgba(49,209,139,.3)}
+  .tag.hot{color:#ffb27a;background:rgba(255,138,61,.13);border:1px solid rgba(255,138,61,.4)}
+  .tag.warn{color:#ffd27a;background:rgba(255,190,61,.10);border:1px solid rgba(255,190,61,.32)}
+  .tag.bad{color:#ff9f9f;background:rgba(255,93,93,.12);border:1px solid rgba(255,93,93,.36)}
+  .tag.mute{color:var(--muted);background:rgba(255,255,255,.05);border:1px solid var(--line)}
+
+  /* ---------- 告警记录 ---------- */
+  .alerts-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .alerts-head h2{margin:0;font-size:15px;font-weight:600;letter-spacing:.03em;margin-right:auto}
+  .al-item{display:flex;gap:11px;padding:11px 2px;border-bottom:1px solid rgba(255,255,255,.045);font-size:12.5px}
+  .al-item:last-child{border-bottom:0}
+  .al-dot{width:8px;height:8px;border-radius:50%;margin-top:5px;flex:none}
+  .al-dot.bad{background:var(--bad);box-shadow:0 0 8px rgba(255,93,93,.6)}
+  .al-dot.warn{background:var(--warn)}
+  .al-dot.ok{background:var(--faint)}
+  .al-msg{flex:1;color:#d6dee6;line-height:1.55;min-width:0;overflow-wrap:anywhere}
+  .al-meta{color:var(--faint);font-size:11.5px;white-space:nowrap;text-align:right;line-height:1.6;font-variant-numeric:tabular-nums}
+  .al-meta b{font-weight:500;color:var(--muted)}
+  .al-meta b.al-live{color:#ff9f9f}
+  .al-empty{color:var(--faint);font-size:12.5px;padding:14px 2px 4px}
+
+  /* ---------- 操作日志 ---------- */
+  .alerts-head h2 small{font-weight:500;color:var(--faint);font-size:11.5px;margin-left:6px;letter-spacing:.02em}
+  .ops-item{display:flex;gap:10px;align-items:flex-start;padding:11px 2px;border-bottom:1px solid var(--line)}
+  .ops-item:last-child{border-bottom:0}
+  .ops-dot{width:8px;height:8px;border-radius:50%;margin-top:6px;flex:none;background:var(--ok)}
+  .ops-dot.bad{background:var(--bad)}
+  .ops-body{flex:1;min-width:0}
+  .ops-sum{color:var(--text);font-size:12.5px;line-height:1.6;font-weight:500;overflow-wrap:anywhere}
+  .ops-cnt{font-style:normal;font-weight:500;font-size:11px;color:var(--muted);margin-left:6px;white-space:nowrap}
+  .ops-sub{margin-top:2px;font-size:11.5px;line-height:1.6;color:var(--faint);overflow-wrap:anywhere}
+  .ops-sub.err{color:var(--bad)}
+  .ops-meta{display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex:none;font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .ops-foot{display:flex;justify-content:center;margin-top:10px}
+
+  footer{text-align:center;color:var(--faint);font-size:11.5px;line-height:1.9;padding:22px 10px 0}
+  footer b{color:var(--muted);font-weight:500}
+  footer a{color:var(--muted);text-decoration:none;border-bottom:1px dashed var(--line-strong)}
+
+  /* ---------- 响应式 ---------- */
+  @media (max-width:1100px){
+    .metric-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  }
+  @media (max-width:960px){
+    .metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .sum-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  }
+  @media (max-width:860px){
+    .wrap{padding:0 14px 32px}
+    header{padding:16px 2px 12px;gap:10px}
+    .nav{margin-left:0;order:3}
+    .head-right{font-size:12px;gap:8px}
+    .status-card{padding:18px 16px 16px}
+    .chart-card,.pad{padding:18px 14px 12px}
+    .chart-head{gap:10px}
+    .chart-head h2{width:100%;margin-bottom:2px}
+    .tabs{overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch}
+    .tabs button{padding:6px 10px;font-size:12px}
+    .chart-head .btn{margin-left:auto}
+    .stats{gap:6px 16px;font-size:12px;margin-top:12px}
+    .stat-meta{margin-left:0;width:100%}
+    #chart{height:300px}
+    #dailyChart{height:210px}
+    .clock{display:none}
+    .sum b{font-size:16px}
+    .al-item{flex-wrap:wrap}
+    .al-meta{width:100%;text-align:left;padding-left:19px}
+    .ops-item{flex-wrap:wrap}
+    .ops-meta{flex-direction:row;align-items:center;gap:8px;width:100%;padding-left:18px}
+  }
+  @media (max-width:420px){
+    .sum-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .s-pct b{font-size:24px}
+  }
+</style>
+<link rel="stylesheet" href="/static/theme.css">
+<script src="/static/theme.js"></script>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <span class="dot" id="dot"></span>
+      <span id="brandName">局网多3D打印机管理系统</span>
+      <span class="bm-model-chip" id="brandModel" hidden></span>
+      <span class="chip" id="demoBadge" hidden>演示数据</span>
+    </div>
+    <nav class="nav">
+      <a href="/" class="active">总览</a>
+      <a href="/thermo">温度计</a>
+      <a href="/control">控制</a>
+      <a href="/files">存储卡</a>
+    </nav>
+    <div class="head-right">
+      <button type="button" class="theme-toggle" id="themeToggle" title="切换亮色 / 暗色主题">暗色</button>
+      <span id="statusText">连接中…</span>
+      <span class="clock" id="clock">--:--:--</span>
+    </div>
+  </header>
+
+  <!-- 打印机切换 / 管理（多打印机） -->
+  <div class="pbar" id="pbar">
+    <span class="pbar-label">打印机</span>
+    <div class="pselect-wrap" id="pselectWrap" hidden>
+      <select id="printerSel" class="pselect" aria-label="切换打印机"></select>
+    </div>
+    <button type="button" class="pbtn primary" id="addPrinterBtn">＋ 添加打印机</button>
+    <button type="button" class="pbtn" id="managePrinterBtn" hidden>管理</button>
+  </div>
+
+  <!-- 连接问题提示（在引导页也要能看到） -->
+  <div class="banner" id="banner" hidden>
+    <b id="bannerTitle">未连接</b><span id="bannerMsg"></span>
+  </div>
+
+  <!-- 还没有任何打印机时的引导 -->
+  <section class="card onboard" id="onboard" hidden>
+    <div class="ob-icon">
+      <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#ff9a52" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+    </div>
+    <h2>还没有添加打印机</h2>
+    <p>填写局域网 IP、序列号和访问码即可接入，不用手动改配置文件。支持同时添加多台拓竹打印机，自定义名称，实时查看每台的温度与历史曲线。</p>
+    <button type="button" class="ob-btn" id="onboardAdd">＋ 添加打印机</button>
+    <div class="ob-hint">添加后这里会自动显示实时状态与历史曲线</div>
+  </section>
+
+  <div id="printerView" hidden>
+  <div id="alertBanners"></div>
+
+  <!-- 打印机状态 -->
+  <section class="card status-card">
+    <div class="s-top">
+      <span class="pill" id="statePill">--</span>
+      <span class="s-task" id="taskName">等待打印机上报…</span>
+      <span class="s-pct"><b id="pctNum">0</b><i>%</i></span>
+    </div>
+    <div class="progress"><i id="progFill"></i></div>
+    <div class="metric-grid">
+      <div class="m m-hot"><span>喷头温度</span><b id="nozzleVal">—</b></div>
+      <div class="m m-cool"><span>热床温度</span><b id="bedVal">—</b></div>
+      <div class="m"><span>层数</span><b id="layerVal">—</b></div>
+      <div class="m"><span>预计剩余</span><b id="remainVal">—</b></div>
+      <div class="m"><span>当前阶段</span><b id="stageVal">—</b></div>
+      <div class="m"><span>速度档位</span><b id="speedVal">—</b></div>
+      <div class="m"><span>模型风扇</span><b id="fanCool">—</b></div>
+      <div class="m"><span>喉管风扇</span><b id="fanHeat">—</b></div>
+      <div class="m"><span>喷嘴直径</span><b id="nozzleDia">—</b></div>
+      <div class="m"><span>Wi-Fi 信号</span><b id="wifiVal">—</b></div>
+    </div>
+    <div class="ams-row" id="amsRow" hidden></div>
+    <div class="err-box" id="errBox" hidden></div>
+  </section>
+
+  <!-- 温度曲线 + 打印事件标注 -->
+  <section class="card chart-card section">
+    <div class="chart-head">
+      <h2>温度曲线 <small>底色块 = 打印时段</small></h2>
+      <div class="tabs" id="tabs" role="tablist">
+        <button type="button" data-hours="1">1 小时</button>
+        <button type="button" data-hours="6">6 小时</button>
+        <button type="button" data-hours="24" class="active">24 小时</button>
+        <button type="button" data-hours="168">7 天</button>
+        <button type="button" data-hours="720">30 天</button>
+      </div>
+      <a class="btn" id="exportBtn" href="/api/export?hours=24" download>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        导出 CSV
+      </a>
+    </div>
+    <div class="stats" id="stats"></div>
+    <div class="chart-wrap">
+      <div id="chart"></div>
+      <div class="empty" id="empty">正在加载…</div>
+    </div>
+  </section>
+
+  <!-- 运行统计 -->
+  <section class="card pad section">
+    <div class="chart-head">
+      <h2>运行统计 <small>近 14 天打印时长 / 非打印时长</small></h2>
+    </div>
+    <div class="sum-grid">
+      <div class="sum"><span>今日打印时长</span><b id="todayPrint">—</b></div>
+      <div class="sum"><span>今日非打印时长</span><b id="todayIdle">—</b></div>
+      <div class="sum"><span>今日最高喷头</span><b id="todayMax">—</b></div>
+      <div class="sum"><span>今日平均喷头</span><b id="todayAvg">—</b></div>
+      <div class="sum"><span>今日采样点</span><b id="todaySamples">—</b></div>
+    </div>
+    <div id="dailyChart"></div>
+  </section>
+
+  <!-- 打印任务 -->
+  <section class="card pad section">
+    <div class="chart-head">
+      <h2>打印任务 <small id="jobsMeta">最近 7 天</small></h2>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr><th>任务</th><th>开始时间</th><th>时长</th><th>结果</th><th>最高喷头</th><th>最高热床</th><th>层数</th></tr>
+        </thead>
+        <tbody id="jobsBody">
+          <tr><td colspan="7" class="none">正在加载…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 告警记录 -->
+  <section class="card pad section">
+    <div class="alerts-head">
+      <h2>告警记录</h2>
+      <button type="button" class="btn" id="notifyBtn" hidden>开启桌面通知</button>
+    </div>
+    <div id="alertList"><div class="al-empty">正在加载…</div></div>
+  </section>
+
+  <!-- 操作日志（按当前打印机） -->
+  <section class="card pad section" id="opsCard">
+    <div class="alerts-head">
+      <h2>操作日志 <small id="opsMeta">仅当前打印机</small></h2>
+      <button type="button" class="btn" id="opsRefresh">刷新</button>
+    </div>
+    <div id="opsList"><div class="al-empty">正在加载…</div></div>
+    <div class="ops-foot"><button type="button" class="btn" id="opsMore" hidden>加载更多</button></div>
+  </section>
+
+  <footer>
+    温度采样每 <span id="storeSec">30</span> 秒一条，全部保存在这台主机上；采集只读，不向打印机发送任何控制指令。<br>
+    阈值与 Webhook 推送可在 <b>config.json → alerts</b> 中调整 · 在顶部「管理」里添加、重命名或删除打印机 · <a href="/thermo">打开温度计页面 →</a>
+  </footer>
+  </div>
+
+</div>
+
+<script src="/static/echarts.min.js"></script>
+<script src="/static/printers.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  // 图表配色随主题切换：亮色走 theme.js 的 BambuTheme.chartColors()，暗色保持原配色
+  var DARK_CHART = {
+    light: false, hot: '#ff8a3d', cool: '#3fb8ff', legend: '#9aa7b6', axis: '#75828f',
+    axisLine: 'rgba(255,255,255,.12)', gridLine: 'rgba(255,255,255,.06)',
+    tooltipBg: 'rgba(15,21,30,.96)', tooltipBorder: 'rgba(255,255,255,.12)',
+    tooltipText: '#e8eef5', tooltipSub: '#8d9aa9', tooltipVal: '#a9b5c3',
+    tooltipSep: 'rgba(255,255,255,.10)', pointer: 'rgba(255,255,255,.28)',
+    pointerSoft: 'rgba(255,255,255,.05)',
+    nozzleArea: ['rgba(255,138,61,.22)', 'rgba(255,138,61,.03)', 'rgba(255,138,61,0)'],
+    segOngoing: 'rgba(255,138,61,.10)', segDone: 'rgba(150,180,220,.085)',
+    segLabelOngoing: 'rgba(255,178,122,.85)', segLabelDone: 'rgba(160,185,215,.72)',
+    segText: '#9db4d0', idleBar: 'rgba(255,255,255,.14)'
+  };
+  function chartColors() {
+    return (window.BambuTheme && window.BambuTheme.chartColors) ? window.BambuTheme.chartColors() : DARK_CHART;
+  }
+  var STATE_ZH = {
+    IDLE: '待机', PREPARE: '准备中', RUNNING: '打印中', PAUSE: '已暂停',
+    FINISH: '已完成', FAILED: '失败', SLICING: '切片中', UNKNOWN: '未知'
+  };
+  var PILL_CLASS = {
+    RUNNING: 'running', PREPARE: 'pause', PAUSE: 'pause', FINISH: 'finish', FAILED: 'failed', IDLE: 'idle'
+  };
+  var ALERT_TITLES = {
+    over_temp: '喷头温度过高', idle_heating: '待机异常升温', heater_drop: '喷头加热异常',
+    hms: '打印机报错', printer_offline: '打印机离线', data_stale: '数据停止更新'
+  };
+  var REASON_TAG = {
+    FINISH: ['完成', 'ok'], RUNNING: ['进行中', 'hot'], FAILED: ['失败', 'bad'],
+    IDLE: ['中断', 'warn'], INTERRUPTED: ['中断', 'warn'], UNKNOWN: ['结束', 'mute']
+  };
+  var RANGE_NAME = { 1: '1 小时', 6: '6 小时', 24: '24 小时', 168: '7 天', 720: '30 天' };
+  var SPEED_ZH = { 1: '静音', 2: '标准', 3: '运动', 4: '狂暴' };
+
+  function $(id) { return document.getElementById(id); }
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+  function esc(s) {
+    return String(s === null || s === undefined ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function fmt1(v) { return (v === null || v === undefined || isNaN(v)) ? '—' : Number(v).toFixed(1); }
+  function fmtDur(sec) {
+    sec = Math.max(0, Math.round(Number(sec) || 0));
+    if (sec < 60) return sec + ' 秒';
+    if (sec < 3600) return Math.round(sec / 60) + ' 分钟';
+    var h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60);
+    return h + ' 小时' + (m ? ' ' + m + ' 分' : '');
+  }
+  function clockStr(tsSec) {
+    var d = new Date(tsSec * 1000);
+    return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+  }
+  function dateTimeStr(tsSec) {
+    var d = new Date(tsSec * 1000);
+    return pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+  function withPid(url) {
+    if (!activePid) return url;
+    return url + (url.indexOf('?') >= 0 ? '&' : '?') + 'printer=' + encodeURIComponent(activePid);
+  }
+  function exportHref() {
+    return withPid('/api/export?hours=' + rangeHours);
+  }
+
+  var activePid = null;
+  var rangeHours = 24;
+  var chart = null, dailyChart = null;
+  var chartSegs = [];
+  var chartPoints = [];
+  var dailyRows = [];
+  var knownAlerts = null;
+  var tabsEl = $('tabs');
+  var emptyEl = $('empty');
+
+  /* ------------------------------ 顶栏 / 横幅 ------------------------------ */
+  function setConn(kind, text) {
+    $('dot').className = 'dot ' + kind;
+    $('statusText').textContent = text;
+  }
+  function showBanner(title, msg, kind) {
+    var el = $('banner');
+    if (!msg) { el.hidden = true; return; }
+    el.hidden = false;
+    el.className = 'banner' + (kind === 'warn' ? ' warn' : '');
+    $('bannerTitle').textContent = title || '提示';
+    $('bannerMsg').textContent = msg;
+  }
+  function tickClock() {
+    var d = new Date();
+    $('clock').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+  }
+
+  /* ------------------------------ 告警展示 + 桌面通知 ------------------------------ */
+  function renderActiveAlerts(active) {
+    var box = $('alertBanners');
+    if (!active || !active.length) { box.innerHTML = ''; return; }
+    box.innerHTML = active.map(function (a) {
+      var cls = a.severity === 'bad' ? 'banner' : 'banner warn';
+      var tt = ALERT_TITLES[a.kind] || '提醒';
+      return '<div class="' + cls + '"><b>' + esc(tt) + '</b><span>' + esc(a.message) + '</span></div>';
+    }).join('');
+  }
+  function notifyNewAlerts(active) {
+    var cur = {};
+    (active || []).forEach(function (a) { cur[a.id] = a; });
+    if (knownAlerts !== null && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      (active || []).forEach(function (a) {
+        if (!knownAlerts[a.id]) {
+          try {
+            new Notification('拓竹 A1 告警：' + (ALERT_TITLES[a.kind] || '提醒'), { body: a.message, tag: 'bambu-alert-' + a.id });
+          } catch (e) { /* 忽略 */ }
+        }
+      });
+    }
+    knownAlerts = cur;
+  }
+  function updateNotifyBtn() {
+    var btn = $('notifyBtn');
+    if (typeof Notification === 'undefined') { btn.hidden = true; return; }
+    btn.hidden = false;
+    if (Notification.permission === 'granted') {
+      btn.textContent = '桌面通知已开启';
+      btn.disabled = true;
+    } else if (Notification.permission === 'denied') {
+      btn.textContent = '通知被浏览器禁用';
+      btn.disabled = true;
+    } else {
+      btn.textContent = '开启桌面通知';
+      btn.disabled = false;
+    }
+  }
+
+  /* ------------------------------ 实时状态渲染 ------------------------------ */
+  function refreshLatest() {
+    if (!activePid) return;
+    var pidAt = activePid;
+    fetch(withPid('/api/latest'), { cache: 'no-store' })
+      .then(function (r) {
+        if (r.status === 404) { BambuPrinters.reload(); return null; }
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(function (d) {
+        if (!d || pidAt !== activePid) return;
+        if (d.no_printers) { BambuPrinters.reload(); return; }
+        if (d.printer_id !== activePid) return;
+        BambuPrinters.sync(d);
+        renderLatest(d);
+        var active = d.alerts || [];
+        renderActiveAlerts(active);
+        notifyNewAlerts(active);
+      })
+      .catch(function () {
+        setConn('bad', '本地服务未运行');
+        showBanner('本地服务未运行', '连接不到本地服务，请确认电脑上的 app.py 正在运行，且手机与电脑在同一个 Wi-Fi。');
+      });
+  }
+
+  function renderAms(L) {
+    var el = $('amsRow');
+    var ams = L.ams;
+    if (!ams || !ams.units || !ams.units.length) { el.hidden = true; el.innerHTML = ''; return; }
+    var html = '';
+    ams.units.forEach(function (u) {
+      html += '<span class="ams-chip">AMS' + esc(u.id === null || u.id === undefined ? '' : u.id) +
+        ' · ' + (u.temp === null || u.temp === undefined ? '温度 —' : fmt1(u.temp) + ' ℃') +
+        ' · 湿度指数 ' + (u.humidity === null || u.humidity === undefined ? '—' : esc(u.humidity)) + '</span>';
+      (u.slots || []).forEach(function (s) {
+        if (!s.type && !s.color) return;
+        html += '<span class="ams-chip"><i class="sw2" style="background:' + esc(s.color || '#4a5563') + '"></i>' +
+          esc(s.type || '未知耗材') + (s.remain === null || s.remain === undefined ? '' : ' · ' + esc(s.remain) + '%') + '</span>';
+      });
+    });
+    el.innerHTML = html;
+    el.hidden = !html;
+  }
+
+  function renderLatest(d) {
+    var L = d.latest || {};
+    $('demoBadge').hidden = !d.demo;
+    if (d.store_interval) $('storeSec').textContent = d.store_interval;
+
+    var poll = Number(d.poll_interval) || 15;
+    var age = d.last_report_at ? Math.max(0, d.server_time - d.last_report_at) : null;
+
+    if (d.status === 'connected') {
+      if (age !== null && age <= poll * 3 + 25) {
+        setConn('ok', '实时连接');
+        showBanner(null);
+      } else {
+        setConn('warn', '已连接 · 等待数据');
+        if (age === null) {
+          if (d.server_time - (d.started_at || 0) > poll + 15) {
+            showBanner('已连上，但没收到数据', '打印机接受了连接，却没有回应状态请求（pushall）。可运行 python app.py --check 诊断。', 'warn');
+          } else {
+            showBanner(null);
+          }
+        } else {
+          showBanner('数据已停止更新', '打印机仍保持连接，但已 ' + age + ' 秒没有新的状态上报。', 'warn');
+        }
+      }
+    } else if (d.status === 'connecting' || d.status === 'reconnecting' || d.status === 'starting') {
+      setConn('warn', d.status === 'reconnecting' ? '重连中…' : '连接打印机中…');
+      showBanner(null);
+    } else {
+      var label = { auth_failed: '访问码被拒绝', refused: '打印机未连上', error: '连接异常' }[d.status] || '未连接';
+      setConn('bad', label);
+      showBanner(label, d.error || '无法连接打印机，请检查打印机的 IP、访问码（点顶部「管理」可修改），以及打印机的网络状态。');
+    }
+
+    /* --- 状态卡 --- */
+    var state = L.gcode_state || '';
+    var pill = $('statePill');
+    pill.textContent = state ? (STATE_ZH[state] || state) : '未知';
+    pill.className = 'pill ' + (PILL_CLASS[state] || '');
+    var active = (state === 'RUNNING' || state === 'PAUSE' || state === 'PREPARE');
+    var task = L.subtask_name || L.gcode_file || '';
+    if (active) {
+      $('taskName').textContent = task || '打印任务';
+    } else if (state === 'FINISH') {
+      $('taskName').textContent = (task ? task + ' · ' : '') + '已完成';
+    } else if (state === 'FAILED') {
+      $('taskName').textContent = (task ? task + ' · ' : '') + '任务失败';
+    } else if (state) {
+      $('taskName').textContent = '空闲中，没有打印任务';
+    } else {
+      $('taskName').textContent = '等待打印机上报…';
+    }
+    var pct = 0;
+    if (state === 'FINISH') pct = 100;
+    else if (L.mc_percent !== null && L.mc_percent !== undefined) pct = L.mc_percent;
+    pct = Math.max(0, Math.min(100, Number(pct) || 0));
+    $('pctNum').textContent = active || state === 'FINISH' ? pct : 0;
+    $('progFill').style.width = (active || state === 'FINISH' ? pct : 0) + '%';
+
+    $('layerVal').textContent = L.total_layer ? ((L.layer_num || 0) + ' / ' + L.total_layer) : '—';
+    $('remainVal').textContent = (L.remaining_min !== null && L.remaining_min !== undefined && active)
+      ? fmtDur(L.remaining_min * 60) : '—';
+    $('nozzleVal').textContent = (L.nozzle !== null && L.nozzle !== undefined) ? fmt1(L.nozzle) + ' ℃' : '—';
+    $('bedVal').textContent = (L.bed !== null && L.bed !== undefined) ? fmt1(L.bed) + ' ℃' : '—';
+    var stageOk = active && L.stg_cur !== null && L.stg_cur !== undefined && L.stg_cur >= 0 && L.stg_cur < 250;
+    $('stageVal').textContent = stageOk ? ('阶段 ' + L.stg_cur) : '—';
+    $('speedVal').textContent = (L.spd_lvl !== null && L.spd_lvl !== undefined) ? (SPEED_ZH[L.spd_lvl] || ('档位 ' + L.spd_lvl)) : '—';
+    $('fanCool').textContent = (L.cooling_fan !== null && L.cooling_fan !== undefined) ? String(L.cooling_fan) : '—';
+    $('fanHeat').textContent = (L.heatbreak_fan !== null && L.heatbreak_fan !== undefined) ? String(L.heatbreak_fan) : '—';
+    $('nozzleDia').textContent = (L.nozzle_diameter !== null && L.nozzle_diameter !== undefined) ? L.nozzle_diameter + ' mm' : '—';
+    $('wifiVal').textContent = (L.wifi_signal !== null && L.wifi_signal !== undefined) ? L.wifi_signal + ' dBm' : '—';
+
+    renderAms(L);
+
+    var errs = [];
+    if (L.print_error) errs.push('print_error = ' + L.print_error);
+    if (L.hms && L.hms.length) errs.push('HMS：' + L.hms.join('，'));
+    var eb = $('errBox');
+    if (errs.length) {
+      eb.innerHTML = '<b>打印机报错</b><br>' + errs.map(esc).join('<br>');
+      eb.hidden = false;
+    } else {
+      eb.hidden = true;
+    }
+  }
+
+  /* ------------------------------ 温度曲线（含打印时段标注） ------------------------------ */
+  function fmtAxis(v, hours) {
+    var d = new Date(v);
+    if (hours <= 24) return pad(d.getHours()) + ':' + pad(d.getMinutes());
+    return (d.getMonth() + 1) + '/' + d.getDate();
+  }
+
+  function segAt(tsMs) {
+    for (var i = 0; i < chartSegs.length; i++) {
+      if (tsMs >= chartSegs[i].start && tsMs <= chartSegs[i].end) return chartSegs[i];
+    }
+    return null;
+  }
+
+  function buildChartOption(points, hours, segments) {
+    var C = chartColors();
+    var nozzle = [], bed = [];
+    for (var i = 0; i < points.length; i++) {
+      var p = points[i];
+      if (p[1] !== null && p[1] !== undefined) nozzle.push([p[0], p[1]]);
+      if (p[2] !== null && p[2] !== undefined) bed.push([p[0], p[2]]);
+    }
+    var areas = [];
+    var showLabel = hours <= 24 && (segments || []).length <= 12;
+    (segments || []).forEach(function (s) {
+      var name = s.name || '打印';
+      if (name.length > 10) name = name.slice(0, 9) + '…';
+      areas.push([
+        {
+          xAxis: s.start,
+          itemStyle: { color: s.ongoing ? C.segOngoing : C.segDone },
+          label: {
+            show: showLabel, position: 'insideTop', distance: 5,
+            color: s.ongoing ? C.segLabelOngoing : C.segLabelDone,
+            fontSize: 10, formatter: (s.ongoing ? '● 打印中 · ' : '打印 · ') + name
+          }
+        },
+        { xAxis: s.end }
+      ]);
+    });
+
+    return {
+      animationDuration: 450,
+      animationDurationUpdate: 300,
+      grid: { left: 6, right: 16, top: 44, bottom: 4, containLabel: true },
+      legend: {
+        top: 4, right: 4, icon: 'roundRect', itemWidth: 12, itemHeight: 4, itemGap: 18,
+        textStyle: { color: C.legend, fontSize: 12 },
+        data: ['喷头温度', '热床温度']
+      },
+      tooltip: {
+        trigger: 'axis', confine: true,
+        backgroundColor: C.tooltipBg,
+        borderColor: C.tooltipBorder, borderWidth: 1,
+        padding: [10, 14], textStyle: { color: C.tooltipText, fontSize: 12 },
+        axisPointer: { type: 'line', lineStyle: { color: C.pointer, type: 'dashed' } },
+        formatter: function (items) {
+          if (!items || !items.length) return '';
+          var tsMs = items[0].value[0];
+          var d = new Date(tsMs);
+          var head = pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+          var html = '<div style="color:' + C.tooltipSub + ';font-size:11px;margin-bottom:6px">' + head + '</div>';
+          for (var k = 0; k < items.length; k++) {
+            var it = items[k];
+            var v = it.value[1];
+            html += '<div style="display:flex;align-items:center;gap:8px;line-height:22px;min-width:150px">' +
+              it.marker + '<span style="color:' + C.tooltipVal + '">' + it.seriesName + '</span>' +
+              '<span style="margin-left:auto;font-weight:600">' +
+              (v === null || v === undefined ? '—' : Number(v).toFixed(1) + ' ℃') + '</span></div>';
+          }
+          var seg = segAt(tsMs);
+          if (seg) {
+            html += '<div style="margin-top:6px;padding-top:6px;border-top:1px solid ' + C.tooltipSep + ';color:' + C.segText + ';font-size:11.5px">' +
+              (seg.ongoing ? '● 正在打印：' : '打印时段：') + esc(seg.name || '未命名任务') + '</div>';
+          }
+          return html;
+        }
+      },
+      xAxis: {
+        type: 'time', boundaryGap: false,
+        axisLine: { lineStyle: { color: C.axisLine } },
+        axisTick: { show: false }, splitLine: { show: false },
+        axisLabel: {
+          color: C.axis, fontSize: 11, margin: 12, hideOverlap: true,
+          formatter: function (v) { return fmtAxis(v, hours); }
+        }
+      },
+      yAxis: {
+        type: 'value', scale: true, splitNumber: 4,
+        min: function (v) {
+          var p = Math.max(0.5, (v.max - v.min) * 0.08);
+          return Math.floor((v.min - p) / 5) * 5;
+        },
+        max: function (v) {
+          var p = Math.max(0.5, (v.max - v.min) * 0.08);
+          return Math.ceil((v.max + p) / 5) * 5;
+        },
+        axisLine: { show: false }, axisTick: { show: false },
+        axisLabel: { color: C.axis, fontSize: 11, formatter: function (v) { return (Math.round(v * 10) / 10) + '°'; } },
+        splitLine: { lineStyle: { color: C.gridLine } }
+      },
+      series: [
+        {
+          name: '喷头温度', type: 'line', data: nozzle,
+          showSymbol: false, symbol: 'circle', symbolSize: 7,
+          lineStyle: { width: 2.2, color: C.hot }, itemStyle: { color: C.hot },
+          areaStyle: {
+            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+              { offset: 0, color: C.nozzleArea[0] },
+              { offset: 0.75, color: C.nozzleArea[1] },
+              { offset: 1, color: C.nozzleArea[2] }
+            ])
+          },
+          markArea: { silent: true, data: areas },
+          emphasis: { focus: 'series' }
+        },
+        {
+          name: '热床温度', type: 'line', data: bed,
+          showSymbol: false, symbol: 'circle', symbolSize: 7,
+          lineStyle: { width: 1.8, color: C.cool }, itemStyle: { color: C.cool },
+          emphasis: { focus: 'series' }
+        }
+      ]
+    };
+  }
+
+  function renderStats(s) {
+    function group(label, cls, g) {
+      if (!g) return '<span class="stat"><i class="sw ' + cls + '"></i>' + label + ' 暂无数据</span>';
+      return '<span class="stat"><i class="sw ' + cls + '"></i>' + label +
+        '<span>最低 <b>' + g.min.toFixed(1) + '</b></span>' +
+        '<span>平均 <b>' + g.avg.toFixed(1) + '</b></span>' +
+        '<span>最高 <b>' + g.max.toFixed(1) + '</b><em>℃</em></span></span>';
+    }
+    var meta = s.count
+      ? '<span class="stat-meta">' + (RANGE_NAME[rangeHours] || rangeHours + ' 小时') + '内 ' + s.count + ' 个采样点</span>'
+      : '<span class="stat-meta">' + (RANGE_NAME[rangeHours] || rangeHours + ' 小时') + '内暂无采样</span>';
+    $('stats').innerHTML = group('喷头', 'hot', s.nozzle) + group('热床', 'cool', s.bed) +
+      '<span class="stat"><i class="sw print"></i>底色块 = 打印时段</span>' + meta;
+  }
+
+  function renderChart(hist) {
+    var points = (hist && hist.points) || [];
+    chartPoints = points;
+    chartSegs = (hist && hist.segments) || [];
+    if (!chart) return;
+    chart.setOption(buildChartOption(chartPoints, rangeHours, chartSegs), { notMerge: true });
+    if (!points.length) {
+      emptyEl.textContent = '这个时间段还没有采样数据，采集开始后几分钟内就会出现曲线';
+      emptyEl.hidden = false;
+    } else {
+      emptyEl.hidden = true;
+    }
+  }
+
+  /* ------------------------------ 运行统计 ------------------------------ */
+  function renderDaily(daily, today) {
+    dailyRows = daily || [];
+    var ts = (today && today.stats) || {};
+    $('todayPrint').textContent = today ? fmtDur(today.print_s) : '—';
+    $('todayIdle').textContent = today ? fmtDur(today.idle_s) : '—';
+    $('todayMax').innerHTML = (ts.nozzle ? fmt1(ts.nozzle.max) : '—') + '<i>℃</i>';
+    $('todayAvg').innerHTML = (ts.nozzle ? fmt1(ts.nozzle.avg) : '—') + '<i>℃</i>';
+    $('todaySamples').textContent = ts.count ? String(ts.count) : '—';
+    if (!dailyChart) return;
+    dailyChart.setOption(buildDailyOption(dailyRows), { notMerge: true });
+  }
+
+  function buildDailyOption(rows) {
+    var C = chartColors();
+    var dates = rows.map(function (r) { return r.date.slice(5).replace('-', '/'); });
+    var printH = rows.map(function (r) { return +(r.print_s / 3600).toFixed(2); });
+    var idleH = rows.map(function (r) { return +(r.idle_s / 3600).toFixed(2); });
+    return {
+      animationDuration: 400,
+      grid: { left: 6, right: 10, top: 28, bottom: 2, containLabel: true },
+      legend: {
+        top: 0, right: 0, icon: 'roundRect', itemWidth: 10, itemHeight: 8, itemGap: 16,
+        textStyle: { color: C.legend, fontSize: 11.5 }, data: ['打印', '非打印']
+      },
+      tooltip: {
+        trigger: 'axis', confine: true, axisPointer: { type: 'shadow', shadowStyle: { color: C.pointerSoft } },
+        backgroundColor: C.tooltipBg, borderColor: C.tooltipBorder, borderWidth: 1,
+        padding: [10, 14], textStyle: { color: C.tooltipText, fontSize: 12 },
+        formatter: function (items) {
+          if (!items || !items.length) return '';
+          var r = dailyRows[items[0].dataIndex];
+          if (!r) return '';
+          var html = '<div style="color:' + C.tooltipSub + ';font-size:11px;margin-bottom:5px">' + esc(r.date) + '</div>';
+          html += '<div>打印 <b>' + fmtDur(r.print_s) + '</b></div>';
+          html += '<div>非打印 <b>' + fmtDur(r.idle_s) + '</b></div>';
+          if (r.max_nozzle !== null && r.max_nozzle !== undefined) {
+            html += '<div>最高喷头 <b>' + fmt1(r.max_nozzle) + ' ℃</b></div>';
+          }
+          return html;
+        }
+      },
+      xAxis: {
+        type: 'category', data: dates,
+        axisLine: { lineStyle: { color: C.axisLine } },
+        axisTick: { show: false },
+        axisLabel: { color: C.axis, fontSize: 10.5, interval: 0, hideOverlap: true, margin: 10 }
+      },
+      yAxis: {
+        type: 'value', splitNumber: 3,
+        axisLine: { show: false }, axisTick: { show: false },
+        axisLabel: { color: C.axis, fontSize: 10.5, formatter: function (v) { return v + 'h'; } },
+        splitLine: { lineStyle: { color: C.gridLine } }
+      },
+      series: [
+        {
+          name: '打印', type: 'bar', stack: 't', data: printH, barMaxWidth: 16,
+          itemStyle: { color: C.hot, borderRadius: [0, 0, 0, 0] }
+        },
+        {
+          name: '非打印', type: 'bar', stack: 't', data: idleH, barMaxWidth: 16,
+          itemStyle: { color: C.idleBar, borderRadius: [4, 4, 0, 0] }
+        }
+      ]
+    };
+  }
+
+  /* ------------------------------ 打印任务 ------------------------------ */
+  function renderJobs(jobs) {
+    var body = $('jobsBody');
+    if (!jobs || !jobs.length) {
+      body.innerHTML = '<tr><td colspan="7" class="none">最近 7 天没有打印任务记录（开始打印后这里会自动出现）</td></tr>';
+      return;
+    }
+    body.innerHTML = jobs.map(function (j) {
+      var tag = REASON_TAG[j.reason] || ['结束', 'mute'];
+      if (j.ongoing) tag = REASON_TAG.RUNNING;
+      var layers = j.total_layers ? ((j.layers || 0) + ' / ' + j.total_layers) : (j.layers !== null && j.layers !== undefined ? j.layers : '—');
+      return '<tr>' +
+        '<td class="name" title="' + esc(j.name) + '">' + esc(j.name) + '</td>' +
+        '<td>' + dateTimeStr(j.start) + '</td>' +
+        '<td>' + fmtDur(j.duration_s) + '</td>' +
+        '<td><span class="tag ' + tag[1] + '">' + (j.ongoing ? '进行中' : tag[0]) + '</span></td>' +
+        '<td>' + (j.max_nozzle !== null && j.max_nozzle !== undefined ? fmt1(j.max_nozzle) + ' ℃' : '—') + '</td>' +
+        '<td>' + (j.max_bed !== null && j.max_bed !== undefined ? fmt1(j.max_bed) + ' ℃' : '—') + '</td>' +
+        '<td>' + layers + '</td></tr>';
+    }).join('');
+  }
+
+  /* ------------------------------ 告警记录 ------------------------------ */
+  function renderAlertsList(alerts) {
+    var box = $('alertList');
+    var recent = (alerts && alerts.recent) || [];
+    if (!recent.length) {
+      box.innerHTML = '<div class="al-empty">暂无告警记录。温度越限、打印中掉温、待机异常升温、打印机离线等情况会自动记录在这里。</div>';
+      return;
+    }
+    box.innerHTML = recent.slice(0, 15).map(function (a) {
+      var cls = a.resolved_ts ? 'ok' : (a.severity === 'bad' ? 'bad' : 'warn');
+      var status = a.resolved_ts
+        ? '已恢复 <b>' + clockStr(a.resolved_ts) + '</b>'
+        : '<b class="al-live">进行中</b>';
+      return '<div class="al-item"><i class="al-dot ' + cls + '"></i>' +
+        '<div class="al-msg">' + esc(a.message) + '</div>' +
+        '<div class="al-meta">' + dateTimeStr(a.ts) + ' · ' + status + '</div></div>';
+    }).join('');
+  }
+
+  /* ------------------------------ 操作日志（每台打印机独立） ------------------------------ */
+  var opsRows = [], opsHasMore = false, opsLoading = false, opsSeq = 0;
+
+  function fullTimeStr(tsSec) {
+    var d = new Date(tsSec * 1000);
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' +
+      pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+  }
+  function opTimeStr(tsSec) {
+    var d = new Date(tsSec * 1000), n = new Date();
+    var t = pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+    if (d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate()) return t;
+    return pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + t;
+  }
+  function renderOps() {
+    var box = $('opsList'), more = $('opsMore');
+    if (!opsRows.length) {
+      box.innerHTML = '<div class="al-empty">还没有操作记录。在「控制」页执行回零、移动、调温、风扇等操作，或在「管理」里添加 / 修改打印机后，会记录在这里（每台打印机分开保存）。</div>';
+      $('opsMeta').textContent = '仅当前打印机 · 暂无记录';
+      more.hidden = true;
+      return;
+    }
+    box.innerHTML = opsRows.map(function (o) {
+      var cnt = o.count > 1 ? '<em class="ops-cnt">×' + o.count + ' 次</em>' : '';
+      var detail = o.detail ? '<div class="ops-sub' + (o.ok ? '' : ' err') + '">' + (o.ok ? '' : '原因：') + esc(o.detail) + '</div>' : '';
+      return '<div class="ops-item"><i class="ops-dot' + (o.ok ? '' : ' bad') + '"></i>' +
+        '<div class="ops-body"><div class="ops-sum">' + esc(o.summary) + cnt + '</div>' + detail + '</div>' +
+        '<div class="ops-meta"><span class="tag ' + (o.ok ? 'ok' : 'bad') + '">' + (o.ok ? '成功' : '失败') + '</span>' +
+        '<span title="' + esc(fullTimeStr(o.ts)) + '">' + opTimeStr(o.ts) + '</span></div></div>';
+    }).join('');
+    $('opsMeta').textContent = '仅当前打印机 · 最近 ' + opsRows.length + ' 条';
+    more.hidden = !opsHasMore;
+    more.disabled = false;
+    more.textContent = '加载更多';
+  }
+  function loadOperations(reset) {
+    if (!activePid) return;
+    if (!reset && (opsLoading || !opsHasMore)) return;
+    var useMore = !reset && opsRows.length > 0 && opsHasMore;
+    var pidAt = activePid;
+    var seq = ++opsSeq;
+    opsLoading = true;
+    if (reset) {
+      opsRows = [];
+      opsHasMore = false;
+      $('opsList').innerHTML = '<div class="al-empty">正在加载…</div>';
+      $('opsMeta').textContent = '仅当前打印机';
+      $('opsMore').hidden = true;
+    } else {
+      $('opsMore').textContent = '加载中…';
+      $('opsMore').disabled = true;
+    }
+    var before = useMore && opsRows.length ? opsRows[opsRows.length - 1].id : null;
+    var url = withPid('/api/operations?limit=20' + (before ? '&before=' + before : ''));
+    fetch(url, { cache: 'no-store' })
+      .then(function (r) {
+        if (r.status === 404) {
+          return r.json().catch(function () { return {}; }).then(function (j) {
+            if (j && j.code === 'printer_not_found') { BambuPrinters.reload(); return null; }
+            var e = new Error('unsupported'); e.unsupported = true; throw e;
+          });
+        }
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(function (d) {
+        if (!d || pidAt !== activePid || seq !== opsSeq) return;
+        if (d.no_printers) return;
+        if (d.printer_id && d.printer_id !== activePid) return;
+        var list = d.operations || [];
+        if (useMore) {
+          var seen = {};
+          opsRows.forEach(function (o) { seen[o.id] = 1; });
+          list.forEach(function (o) { if (!seen[o.id]) opsRows.push(o); });
+        } else {
+          opsRows = list;
+        }
+        opsHasMore = !!d.has_more;
+        opsLoading = false;
+        renderOps();
+      })
+      .catch(function (err) {
+        if (pidAt !== activePid || seq !== opsSeq) return;
+        opsLoading = false;
+        if (useMore) {
+          $('opsMore').textContent = '加载更多';
+          $('opsMore').disabled = false;
+          return;
+        }
+        $('opsMore').hidden = true;
+        $('opsList').innerHTML = '<div class="al-empty">' +
+          (err && err.unsupported ? '操作日志暂不可用：请重启程序（更新后端；Windows 重新运行 start.bat，Linux 重启服务）后刷新页面。' : '操作日志加载失败：请确认本地服务正在运行。') +
+          '</div>';
+      });
+  }
+
+  /* ------------------------------ 总览数据 ------------------------------ */
+  function loadOverview() {
+    if (!activePid) return;
+    var hrs = rangeHours;
+    var pidAt = activePid;
+    fetch(withPid('/api/overview?hours=' + hrs + '&days=14&job_days=7'), { cache: 'no-store' })
+      .then(function (r) {
+        if (r.status === 404) { BambuPrinters.reload(); return null; }
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(function (d) {
+        if (!d || pidAt !== activePid || hrs !== rangeHours) return;
+        if (d.latest) BambuPrinters.sync(d.latest);
+        renderLatest(d.latest);
+        var active = (d.latest && d.latest.alerts) || (d.alerts && d.alerts.active) || [];
+        renderActiveAlerts(active);
+        notifyNewAlerts(active);
+        renderStats(d.stats || {});
+        renderChart(d.history || {});
+        renderDaily(d.daily || [], d.today);
+        renderJobs(d.jobs || []);
+        renderAlertsList(d.alerts || {});
+      })
+      .catch(function () {
+        if (!chart) {
+          emptyEl.textContent = '加载数据失败，请确认本地服务正在运行';
+          emptyEl.hidden = false;
+        }
+      });
+  }
+
+  /* ------------------------------ 切换打印机 ------------------------------ */
+  function onPrinterChange(p, meta) {
+    meta = meta || {};
+    if (meta.error) {
+      setConn('bad', '本地服务未运行');
+      showBanner('本地服务未运行', '连接不到本地服务，请确认电脑上的 app.py 正在运行，且手机与电脑在同一个 Wi-Fi。');
+      return;
+    }
+    if (!p) {
+      activePid = null;
+      opsSeq++;
+      opsRows = [];
+      opsLoading = false;
+      $('opsList').innerHTML = '';
+      $('onboard').hidden = false;
+      $('printerView').hidden = true;
+      setConn('', '未添加打印机');
+      return;
+    }
+    var changed = p.id !== activePid;
+    activePid = p.id;
+    $('onboard').hidden = true;
+    $('printerView').hidden = false;
+    if (chart) chart.resize();
+    if (dailyChart) dailyChart.resize();
+    if (!changed && !meta.init) return;
+
+    // 重置与新打印机无关的页面状态
+    knownAlerts = null;
+    chartSegs = [];
+    $('alertBanners').innerHTML = '';
+    showBanner(null);
+    if (chart) chart.clear();
+    emptyEl.textContent = '正在加载…';
+    emptyEl.hidden = false;
+    $('stats').innerHTML = '';
+    $('jobsBody').innerHTML = '<tr><td colspan="7" class="none">正在加载…</td></tr>';
+    $('alertList').innerHTML = '<div class="al-empty">正在加载…</div>';
+    loadOperations(true);
+    $('exportBtn').href = exportHref();
+    setConn('', '连接中…');
+    refreshLatest();
+    loadOverview();
+  }
+
+  /* ------------------------------ 交互 ------------------------------ */
+  tabsEl.addEventListener('click', function (e) {
+    var btn = e.target.closest('button[data-hours]');
+    if (!btn) return;
+    rangeHours = Number(btn.getAttribute('data-hours'));
+    var all = tabsEl.querySelectorAll('button');
+    for (var i = 0; i < all.length; i++) all[i].classList.toggle('active', all[i] === btn);
+    $('exportBtn').href = exportHref();
+    loadOverview();
+  });
+
+  $('notifyBtn').addEventListener('click', function () {
+    if (typeof Notification === 'undefined') return;
+    Notification.requestPermission().then(function () { updateNotifyBtn(); });
+  });
+
+  $('onboardAdd').addEventListener('click', function () { BambuPrinters.open('add'); });
+  $('opsRefresh').addEventListener('click', function () { loadOperations(true); });
+  $('opsMore').addEventListener('click', function () { loadOperations(false); });
+
+  /* ------------------------------ 启动 ------------------------------ */
+  function init() {
+    if (window.echarts) {
+      chart = echarts.init($('chart'), null, { renderer: 'canvas' });
+      dailyChart = echarts.init($('dailyChart'), null, { renderer: 'canvas' });
+      window.addEventListener('resize', function () { chart.resize(); dailyChart.resize(); });
+      window.addEventListener('bambu-theme-change', function () {
+        chart.setOption(buildChartOption(chartPoints, rangeHours, chartSegs), { notMerge: true });
+        dailyChart.setOption(buildDailyOption(dailyRows), { notMerge: true });
+      });
+    } else {
+      emptyEl.textContent = '图表库缺失：static/echarts.min.js 未找到';
+      emptyEl.hidden = false;
+    }
+    updateNotifyBtn();
+    tickClock();
+    BambuPrinters.init({ kind: '打印机看板', onChange: onPrinterChange });
+    setInterval(refreshLatest, 3000);
+    setInterval(tickClock, 1000);
+    setInterval(function () { if (!document.hidden && activePid) loadOverview(); }, 60000);
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden && activePid) { refreshLatest(); loadOverview(); loadOperations(true); }
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();
+</script>
+</body>
+</html>

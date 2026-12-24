@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0e14">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>局网多3D打印机管理系统 · 控制</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%96%A8%3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#0a0e14;
+    --line:rgba(255,255,255,.075);
+    --line-strong:rgba(255,255,255,.12);
+    --text:#eef2f6;
+    --muted:#8d9aa9;
+    --faint:#5f6b7a;
+    --hot:#ff8a3d;
+    --cool:#3fb8ff;
+    --ok:#31d18b;
+    --warn:#ffbe3d;
+    --bad:#ff5d5d;
+    --radius:22px;
+    --maxw:1140px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    min-height:100vh;
+    color:var(--text);
+    font-family:"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,-apple-system,sans-serif;
+    background:
+      radial-gradient(1100px 560px at 8% -8%, rgba(255,138,61,.13), transparent 62%),
+      radial-gradient(900px 520px at 100% 0%, rgba(63,184,255,.10), transparent 58%),
+      radial-gradient(700px 500px at 50% 115%, rgba(49,209,139,.05), transparent 60%),
+      var(--bg);
+    background-attachment:fixed;
+    -webkit-font-smoothing:antialiased;
+  }
+  [hidden]{display:none !important}
+  .wrap{max-width:var(--maxw);margin:0 auto;padding:0 20px 40px}
+
+  /* ---------- 顶栏（与总览 / 温度计一致） ---------- */
+  header{display:flex;align-items:center;gap:14px;padding:22px 2px 16px;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600;letter-spacing:.02em}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--faint);flex:none;transition:background .3s, box-shadow .3s}
+  .dot.ok{background:var(--ok);box-shadow:0 0 0 4px rgba(49,209,139,.14),0 0 14px rgba(49,209,139,.55)}
+  .dot.warn{background:var(--warn);box-shadow:0 0 0 4px rgba(255,190,61,.14),0 0 12px rgba(255,190,61,.45)}
+  .dot.bad{background:var(--bad);box-shadow:0 0 0 4px rgba(255,93,93,.14)}
+  .nav{display:flex;gap:2px;padding:3px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--line);margin-left:8px}
+  .nav a{text-decoration:none;color:var(--muted);font-size:12.5px;padding:6px 14px;border-radius:9px;transition:background .18s,color .18s;white-space:nowrap}
+  .nav a:hover{color:var(--text)}
+  .nav a.active{background:rgba(255,255,255,.11);color:var(--text);font-weight:600}
+  .head-right{display:flex;align-items:center;gap:12px;font-size:12.5px;color:var(--muted);margin-left:auto;font-variant-numeric:tabular-nums}
+  .chip{font-size:11px;padding:3px 9px;border-radius:999px;border:1px solid rgba(255,190,61,.35);color:var(--warn);background:rgba(255,190,61,.08);letter-spacing:.04em}
+  .clock{color:var(--faint)}
+
+  /* ---------- 卡片 / 横幅 ---------- */
+  .card{
+    background:linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.022));
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    box-shadow:0 24px 60px -28px rgba(0,0,0,.75), inset 0 1px 0 rgba(255,255,255,.05);
+    backdrop-filter:blur(10px);
+  }
+  .banner{
+    display:flex;gap:10px;align-items:flex-start;
+    margin:0 0 12px;padding:12px 16px;border-radius:14px;font-size:13px;line-height:1.55;
+    color:#ffc9c9;background:rgba(255,93,93,.09);border:1px solid rgba(255,93,93,.28);
+  }
+  .banner b{flex:none;color:#ff9f9f}
+  .banner.warn{color:#ffe1a8;background:rgba(255,190,61,.08);border-color:rgba(255,190,61,.28)}
+  .banner.warn b{color:#ffd27a}
+  .banner.ok{color:#bff3d9;background:rgba(49,209,139,.09);border-color:rgba(49,209,139,.30)}
+  .banner.ok b{color:#8fe8c0}
+  .banner.info{color:#cfe3f5;background:rgba(63,184,255,.08);border-color:rgba(63,184,255,.26)}
+  .banner.info b{color:#8fd6ff}
+
+  /* ---------- 未开启 / 演示模式 门禁卡 ---------- */
+  .gate{padding:42px 28px 36px;text-align:center}
+  .gate-icon{width:66px;height:66px;margin:0 auto 16px;border-radius:20px;display:flex;align-items:center;justify-content:center;
+    background:rgba(63,184,255,.10);border:1px solid rgba(63,184,255,.30)}
+  .gate h2{margin:0 0 10px;font-size:20px;font-weight:650;letter-spacing:.01em}
+  .gate p{margin:0 auto 14px;max-width:600px;color:var(--muted);font-size:13px;line-height:1.85;text-align:left}
+  .gate-warn{max-width:600px;margin:0 auto 20px;padding:11px 14px;border-radius:12px;font-size:12px;line-height:1.75;
+    color:#ffe1a8;background:rgba(255,190,61,.08);border:1px solid rgba(255,190,61,.28);text-align:left}
+  .gate-actions{display:flex;align-items:center;gap:12px;justify-content:center;flex-wrap:wrap}
+  .gate-hint{font-size:11.5px;color:var(--faint)}
+  .btn-main{appearance:none;font:inherit;font-size:14px;font-weight:650;color:#1c1008;
+    background:linear-gradient(180deg,#ffa25c,#ff8a3d);border:0;border-radius:12px;padding:11px 26px;cursor:pointer;
+    box-shadow:0 10px 26px -10px rgba(255,138,61,.6)}
+  .btn-main:hover{filter:brightness(1.06)}
+  .btn-sm{appearance:none;font:inherit;font-size:12px;font-weight:550;color:var(--muted);background:rgba(255,255,255,.04);
+    border:1px solid var(--line-strong);border-radius:9px;padding:6px 11px;cursor:pointer;white-space:nowrap;transition:color .18s,border-color .18s,background .18s}
+  .btn-sm:hover{color:#fff;border-color:rgba(255,255,255,.24);background:rgba(255,255,255,.07)}
+
+  /* ---------- 控制台顶部状态条 ---------- */
+  .ctl-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 2px 10px}
+  .ctl-state{display:flex;align-items:center;gap:10px;min-width:0;flex:1 1 auto}
+  .pill{
+    font-size:13px;font-weight:600;padding:6px 14px;border-radius:999px;letter-spacing:.05em;
+    background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--muted);flex:none;
+  }
+  .pill.running{color:#ffb27a;background:rgba(255,138,61,.13);border-color:rgba(255,138,61,.42)}
+  .pill.idle{color:#8fe8c0;background:rgba(49,209,139,.10);border-color:rgba(49,209,139,.32)}
+  .pill.pause{color:#ffd27a;background:rgba(255,190,61,.10);border-color:rgba(255,190,61,.35)}
+  .pill.finish{color:#8fd6ff;background:rgba(63,184,255,.10);border-color:rgba(63,184,255,.32)}
+  .pill.failed{color:#ff9f9f;background:rgba(255,93,93,.12);border-color:rgba(255,93,93,.4)}
+  .ctl-task{font-size:13px;color:var(--muted);min-width:0;overflow-wrap:anywhere}
+  .ctl-task b{color:#d6dee6;font-weight:600}
+  .ctl-top-right{display:flex;align-items:center;gap:8px;flex:none;margin-left:auto}
+  .ctl-on{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;color:#8fe8c0;
+    background:rgba(49,209,139,.10);border:1px solid rgba(49,209,139,.32);padding:4px 10px;border-radius:999px;letter-spacing:.03em;white-space:nowrap}
+  .ctl-on i{width:6px;height:6px;border-radius:50%;background:var(--ok);box-shadow:0 0 8px rgba(49,209,139,.8);display:inline-block}
+
+  /* ---------- 卡片布局：两列各自独立堆叠（列内没有空隙），窄屏按逻辑顺序单列 ---------- */
+  .ctl-grid{display:flex;align-items:flex-start;gap:14px}
+  .ctl-col{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:14px}
+  .ctl-card{padding:18px 20px 16px}
+  .ctl-card h2{margin:0 0 4px;font-size:15px;font-weight:650;letter-spacing:.03em;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .c-badge{font-size:10.5px;font-weight:600;padding:2px 8px;border-radius:999px;color:var(--muted);
+    background:rgba(255,255,255,.05);border:1px solid var(--line);letter-spacing:.02em}
+  .c-badge.ok{color:#8fe8c0;background:rgba(49,209,139,.10);border-color:rgba(49,209,139,.3)}
+  .c-badge.off{color:#ffd27a;background:rgba(255,190,61,.08);border-color:rgba(255,190,61,.28)}
+  .c-desc{margin:0 0 12px;font-size:11.5px;line-height:1.7;color:var(--faint)}
+  .ctl-sub{margin:12px 0 6px;font-size:12px;color:var(--muted);letter-spacing:.04em;display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+  .c-note{font-size:11px;color:var(--faint);letter-spacing:0}
+  .ctl-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .ctl-hint{margin-top:8px;font-size:11.5px;line-height:1.7;color:var(--faint);min-height:18px}
+  .ctl-hint.warn{color:#ffd27a}
+  .op{appearance:none;font:inherit;font-size:13px;font-weight:600;color:var(--text);background:rgba(255,255,255,.055);
+    border:1px solid var(--line-strong);border-radius:11px;padding:9px 16px;cursor:pointer;white-space:nowrap;
+    transition:background .18s,border-color .18s,filter .18s}
+  .op:hover:not(:disabled){background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.24)}
+  .op:disabled{opacity:.36;cursor:not-allowed}
+  .op.primary{color:#1c1008;background:linear-gradient(180deg,#ffa25c,#ff8a3d);border-color:transparent}
+  .op.primary:hover:not(:disabled){filter:brightness(1.06);background:linear-gradient(180deg,#ffa25c,#ff8a3d)}
+  .op.danger{color:#ffc9c9;background:rgba(255,93,93,.12);border-color:rgba(255,93,93,.4)}
+  .op.danger:hover:not(:disabled){background:rgba(255,93,93,.22);color:#fff}
+
+  .seg{display:inline-flex;gap:2px;padding:3px;border-radius:11px;background:rgba(255,255,255,.04);border:1px solid var(--line);flex-wrap:wrap}
+  .seg button{appearance:none;border:0;background:transparent;color:var(--muted);font:inherit;font-size:12.5px;font-weight:550;
+    padding:6px 12px;border-radius:8px;cursor:pointer;white-space:nowrap;transition:background .18s,color .18s}
+  .seg button:hover:not(:disabled){color:var(--text)}
+  .seg button.active{background:rgba(255,138,61,.18);color:#ffd9bd;box-shadow:inset 0 0 0 1px rgba(255,138,61,.42)}
+  .seg button:disabled{opacity:.4;cursor:not-allowed}
+  .seg.sm button{padding:5px 11px;font-size:12px}
+
+  /* 灯光 / 选项行 */
+  .opt{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+  .opt:last-child{border-bottom:0}
+  .opt .o-main{flex:1 1 150px;min-width:0}
+  .opt .o-name{display:block;font-size:12.5px;color:#d6dee6;font-weight:550}
+  .opt .o-desc{display:block;font-size:11px;color:var(--faint);margin-top:1px;line-height:1.45}
+  .opt .o-state{font-size:11px;color:var(--faint);flex:none;min-width:62px;text-align:right}
+  .opt .o-state.on{color:#8fe8c0}
+
+  /* 滑块行 */
+  .sl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:7px 0}
+  .sl .s-name{flex:0 0 88px;font-size:12.5px;color:var(--muted)}
+  .sl input[type=range]{flex:1 1 110px;min-width:100px;accent-color:#ff8a3d;height:20px;cursor:pointer}
+  .sl input[type=number]{width:66px;font:inherit;font-size:13px;font-variant-numeric:tabular-nums;color:var(--text);
+    background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.11);border-radius:9px;padding:6px 8px;outline:none;
+    text-align:center;color-scheme:dark}
+  .sl input[type=number]:focus{border-color:rgba(255,138,61,.6)}
+  .sl input:disabled{opacity:.45;cursor:not-allowed}
+  .sl .s-unit{font-size:11.5px;color:var(--faint);flex:none}
+  .sl .s-cur{font-size:11px;color:var(--faint);flex:none;margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .temp-cur{margin:2px 0 10px;font-size:11.5px;color:var(--faint);font-variant-numeric:tabular-nums}
+
+  /* 回零 / 方向十字键（按住持续移动） / 步长 / 挤出 */
+  .mv-state{margin-left:auto;font-size:11px;font-weight:500;color:#ffd27a;letter-spacing:0;white-space:nowrap}
+  .mv-state.on{color:#8fe8c0}
+  .move-grid{display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-top:4px}
+  .pad-col{flex:none;width:166px}
+  .dpad{display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(3,46px);gap:5px}
+  .zpad{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:5px}
+  .dp-btn{appearance:none;font:inherit;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+    border-radius:12px;border:1px solid var(--line-strong);background:rgba(255,255,255,.055);color:var(--text);cursor:pointer;
+    user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;
+    transition:background .12s,border-color .12s,transform .08s,color .12s}
+  .dp-btn .dp-arrow{font-size:13px;line-height:1;opacity:.95}
+  .dp-btn small{font-size:10px;line-height:1.15;color:#9aa7b6;letter-spacing:.02em}
+  .dp-btn:hover:not(:disabled){background:rgba(255,255,255,.10);border-color:rgba(255,255,255,.26)}
+  .dp-btn:disabled{opacity:.34;cursor:not-allowed}
+  .dp-btn.is-down:not(:disabled),.dp-btn:active:not(:disabled){background:rgba(255,138,61,.26);border-color:rgba(255,138,61,.78);color:#fff;transform:scale(.96)}
+  .dp-btn.is-down small{color:#ffd9bd}
+  .dp-home{background:rgba(255,138,61,.13);border-color:rgba(255,138,61,.48);color:#ffd9bd}
+  .dp-home:hover:not(:disabled){background:rgba(255,138,61,.22);border-color:rgba(255,138,61,.72)}
+  .dp-home .dp-t{font-size:13px;font-weight:650;line-height:1.15;letter-spacing:.02em}
+  .dp-home small{color:rgba(255,217,189,.68)}
+  .zpad .dp-btn{flex-direction:row;gap:4px;height:34px;border-radius:10px;font-size:11.5px;font-weight:550}
+  .zpad .dp-btn small{font-size:10px}
+  .move-side{flex:1 1 170px;min-width:168px;display:flex;flex-direction:column;gap:10px}
+  .mv-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .mv-label{font-size:11.5px;color:var(--faint);letter-spacing:.04em;flex:none;min-width:40px}
+  .mv-extrude .op{padding:6px 9px;font-size:12px;border-radius:9px}
+  /* 打印板模式（Y 轴反转）开关 */
+  .mv-invert{gap:7px}
+  .sw{appearance:none;font:inherit;display:inline-flex;align-items:center;gap:6px;padding:3px 9px 3px 4px;border-radius:999px;
+    border:1px solid var(--line-strong);background:rgba(255,255,255,.05);color:var(--muted);cursor:pointer;
+    font-size:11.5px;font-weight:600;line-height:1.2;transition:background .15s,border-color .15s,color .15s}
+  .sw:hover{border-color:rgba(255,255,255,.28);color:var(--text)}
+  .sw .sw-track{position:relative;flex:none;width:28px;height:15px;border-radius:999px;background:rgba(255,255,255,.13);transition:background .15s}
+  .sw .sw-knob{position:absolute;top:2px;left:2px;width:11px;height:11px;border-radius:50%;background:#c8d2de;transition:transform .15s,background .15s}
+  .sw.on{color:#ffd9bd;border-color:rgba(255,138,61,.58);background:rgba(255,138,61,.13)}
+  .sw.on .sw-track{background:rgba(255,138,61,.7)}
+  .sw.on .sw-knob{transform:translateX(13px);background:#fff}
+  .sw:focus-visible{outline:2px solid rgba(255,138,61,.7);outline-offset:2px}
+  .mv-note{font-size:11px;line-height:1.5;color:var(--faint);min-width:0}
+  .e-cur{font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums;line-height:1.5;margin-top:5px;min-height:16px}
+  .jog-live{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;padding:7px 10px;border-radius:10px;min-height:34px;
+    background:rgba(255,255,255,.035);border:1px solid var(--line);font-size:11.5px;line-height:1.5;color:var(--muted);
+    transition:border-color .15s,background .15s,color .15s}
+  .jog-live.live{color:#ffe0c4;border-color:rgba(255,138,61,.5);background:rgba(255,138,61,.09)}
+  .jog-live.ok{color:#a9f0cd;border-color:rgba(49,209,139,.34);background:rgba(49,209,139,.07)}
+  .jog-live.warn{color:#ffd9a8;border-color:rgba(255,190,61,.36);background:rgba(255,190,61,.07)}
+  .jog-live.err{color:#ffc2c2;border-color:rgba(255,93,93,.4);background:rgba(255,93,93,.07)}
+  .jog-live #jogLiveText{flex:1 1 auto;min-width:0}
+  .pad-pill{margin-left:auto;flex:none;font-size:10.5px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--faint);white-space:nowrap}
+  .pad-pill.on{color:#8fe8c0;border-color:rgba(49,209,139,.36);background:rgba(49,209,139,.08)}
+  .jog-keys{margin-top:8px;font-size:11px;line-height:1.95;color:var(--faint)}
+  .jog-keys kbd{display:inline-block;min-width:17px;text-align:center;padding:0 4px;margin:0 1px;border:1px solid var(--line-strong);
+    border-bottom-width:2px;border-radius:5px;background:rgba(255,255,255,.05);font:inherit;font-size:10px;line-height:1.6;color:var(--muted)}
+  .jog-keys .sep{margin:0 5px;color:rgba(255,255,255,.16)}
+  .axis-pos{margin-top:8px;font-size:11px;line-height:1.65;color:#a9cdf3;background:rgba(88,166,255,.07);border:1px solid rgba(88,166,255,.18);
+    border-radius:8px;padding:5px 10px;font-variant-numeric:tabular-nums}
+  /* 已到该方向软限位：虚线弱化但仍可按下（按下会在状态行提示原因） */
+  .dp-btn.at-limit:not(:disabled){opacity:.42;border-style:dashed}
+  .dp-btn.at-limit:not(:disabled):hover,.dp-btn.at-limit:not(:disabled):active,.dp-btn.at-limit.is-down:not(:disabled){
+    background:rgba(255,255,255,.04);border-color:var(--line);color:var(--text);transform:none}
+  .dp-btn.at-limit small{color:#8b97a5}
+
+  footer{text-align:center;color:var(--faint);font-size:11.5px;line-height:1.9;padding:22px 10px 0}
+  footer b{color:var(--muted);font-weight:500}
+  footer a{color:var(--muted);text-decoration:none;border-bottom:1px dashed var(--line-strong)}
+
+  /* 确认弹窗 */
+  .cf-mask{position:fixed;inset:0;z-index:3000;background:rgba(4,7,12,.72);
+    -webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;padding:18px}
+  .cf-dialog{width:min(470px,100%);background:linear-gradient(180deg,#131b25,#0f151d);border:1px solid rgba(255,255,255,.13);
+    border-radius:18px;box-shadow:0 30px 90px -20px rgba(0,0,0,.9);padding:20px 20px 16px;color:var(--text)}
+  .cf-dialog h3{margin:0 0 10px;font-size:15.5px;font-weight:650;letter-spacing:.02em;overflow-wrap:anywhere}
+  .cf-msg{font-size:12.5px;line-height:1.85;color:var(--muted);white-space:pre-line;overflow-wrap:anywhere}
+  .cf-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+  .cf-btn{appearance:none;font:inherit;font-size:12.5px;font-weight:600;padding:9px 16px;border-radius:10px;
+    border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:var(--muted);cursor:pointer;transition:color .18s,border-color .18s}
+  .cf-btn:hover{color:#fff;border-color:rgba(255,255,255,.24)}
+  .cf-btn.primary{color:#1c1008;background:linear-gradient(180deg,#ffa25c,#ff8a3d);border-color:transparent}
+  .cf-btn.primary:hover{filter:brightness(1.06);color:#1c1008}
+  .cf-btn.danger{color:#fff;background:linear-gradient(180deg,#ff6a6a,#e5484d);border-color:transparent}
+  .cf-btn.danger:hover{filter:brightness(1.06);color:#fff}
+
+  @media (max-width:960px){
+    .ctl-grid{flex-direction:column;gap:14px}
+    .ctl-col{display:contents}
+    #cardPrint{order:1}#cardMisc{order:2}#cardTemp{order:3}#cardFan{order:4}#cardMove{order:5}
+  }
+  @media (max-width:860px){
+    .wrap{padding:0 14px 32px}
+    header{padding:16px 2px 12px;gap:10px}
+    .nav{margin-left:0;order:3}
+    .head-right{font-size:12px;gap:8px}
+    .clock{display:none}
+    .gate{padding:32px 18px 28px}
+    .gate p,.gate-warn{font-size:12.5px}
+    .ctl-card{padding:16px 15px 14px}
+    .ctl-top{margin-bottom:10px}
+    footer{padding-top:16px}
+  }
+  @media (max-width:560px){
+    .move-grid{gap:12px}
+    .pad-col{margin:0 auto}
+    .move-side{flex-basis:100%}
+    .mv-extrude .op{padding:7px 12px}
+    .sl .s-name{flex:1 1 100%}
+    .sl .s-cur{margin-left:0}
+    .opt .o-state{text-align:left;min-width:0}
+    .ctl-top-right{width:100%;margin-left:0;justify-content:space-between}
+  }
+</style>
+<link rel="stylesheet" href="/static/theme.css">
+<script src="/static/theme.js"></script>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <span class="dot" id="dot"></span>
+      <span id="brandName">局网多3D打印机管理系统</span>
+      <span class="bm-model-chip" id="brandModel" hidden></span>
+      <span class="chip" id="demoBadge" hidden>演示数据</span>
+    </div>
+    <nav class="nav">
+      <a href="/">总览</a>
+      <a href="/thermo">温度计</a>
+      <a href="/control" class="active">控制</a>
+      <a href="/files">存储卡</a>
+    </nav>
+    <div class="head-right">
+      <button type="button" class="theme-toggle" id="themeToggle" title="切换亮色 / 暗色主题">暗色</button>
+      <span id="statusText">连接中…</span>
+      <span class="clock" id="clock">--:--:--</span>
+    </div>
+  </header>
+
+  <!-- 打印机切换 / 管理（多打印机） -->
+  <div class="pbar" id="pbar">
+    <span class="pbar-label">打印机</span>
+    <div class="pselect-wrap" id="pselectWrap" hidden>
+      <select id="printerSel" class="pselect" aria-label="切换打印机"></select>
+    </div>
+    <button type="button" class="pbtn primary" id="addPrinterBtn">＋ 添加打印机</button>
+    <button type="button" class="pbtn" id="managePrinterBtn" hidden>管理</button>
+  </div>
+
+  <!-- 连接问题提示（在引导页也要能看到） -->
+  <div class="banner" id="banner" hidden>
+    <b id="bannerTitle">未连接</b><span id="bannerMsg"></span>
+  </div>
+
+  <!-- 还没有任何打印机时的引导 -->
+  <section class="card onboard" id="onboard" hidden>
+    <div class="ob-icon">
+      <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#ff9a52" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+    </div>
+    <h2>还没有添加打印机</h2>
+    <p>先添加一台拓竹打印机，添加后这里可以暂停 / 继续 / 停止打印、切换速度档位与机箱灯、设定喷嘴与热床温度、调节风扇、回零与点动各轴。</p>
+    <button type="button" class="ob-btn" id="onboardAdd">＋ 添加打印机</button>
+    <div class="ob-hint">添加弹窗里可以扫描局域网里开机的拓竹打印机</div>
+  </section>
+
+  <div id="controlView" hidden>
+
+    <!-- 控制未开启 / 演示模式 -->
+    <section class="card gate" id="ctlGate" hidden>
+      <div class="gate-icon">
+        <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#7cc9ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+      </div>
+      <h2 id="gateTitle">控制功能未开启</h2>
+      <p id="gateText"></p>
+      <div class="gate-warn" id="gateWarn"></div>
+      <div class="gate-actions">
+        <button type="button" class="btn-main" id="gateEnable">开启控制</button>
+        <span class="gate-hint" id="gateHint">默认关闭；关闭后所有控制接口一律拒绝，只保留只读采集</span>
+      </div>
+    </section>
+
+    <!-- 控制已开启 -->
+    <div id="ctlBody" hidden>
+      <div class="ctl-top">
+        <div class="ctl-state">
+          <span class="pill" id="stPill">—</span>
+          <span class="ctl-task" id="stTask">—</span>
+        </div>
+        <div class="ctl-top-right">
+          <span class="ctl-on"><i></i>控制已开启</span>
+          <button type="button" class="btn-sm" id="gateDisable">关闭控制</button>
+        </div>
+      </div>
+
+      <div class="banner" id="ctlMsg" hidden><b id="ctlMsgTitle"></b><span id="ctlMsgText"></span></div>
+
+      <div class="ctl-grid">
+
+        <!-- 左列：打印控制 / 喷嘴与热床温度 / 风扇 -->
+        <div class="ctl-col">
+
+        <!-- 打印控制 -->
+        <section class="card ctl-card" id="cardPrint">
+          <h2>打印控制</h2>
+          <p class="c-desc">对当前打印任务下发指令，回执与状态以打印机实时回传为准。</p>
+          <div class="ctl-row">
+            <button type="button" class="op" id="btnPause">暂停</button>
+            <button type="button" class="op" id="btnResume">继续</button>
+            <button type="button" class="op danger" id="btnStop">停止</button>
+          </div>
+          <div class="ctl-sub">速度档位</div>
+          <div class="seg" id="speedSeg" role="group" aria-label="速度档位">
+            <button type="button" data-level="1">静音</button>
+            <button type="button" data-level="2">标准</button>
+            <button type="button" data-level="3">运动</button>
+            <button type="button" data-level="4">狂暴</button>
+          </div>
+          <div class="ctl-hint" id="printHint"></div>
+        </section>
+
+        <!-- 温度 -->
+        <section class="card ctl-card" id="cardTemp">
+          <h2>喷嘴与热床温度 <span class="c-badge" id="tempBadge">—</span></h2>
+          <div class="temp-cur" id="tempCur">—</div>
+          <div class="sl">
+            <span class="s-name">喷嘴目标</span>
+            <input type="range" id="rngNozzle" min="0" max="300" step="1" aria-label="喷嘴目标温度">
+            <input type="number" id="inNozzle" min="0" max="300" step="1" inputmode="numeric" aria-label="喷嘴目标温度数值">
+            <span class="s-unit">℃</span>
+          </div>
+          <div class="sl">
+            <span class="s-name">热床目标</span>
+            <input type="range" id="rngBed" min="0" max="100" step="1" aria-label="热床目标温度">
+            <input type="number" id="inBed" min="0" max="100" step="1" inputmode="numeric" aria-label="热床目标温度数值">
+            <span class="s-unit">℃</span>
+          </div>
+          <div class="ctl-row" style="margin-top:8px">
+            <button type="button" class="op primary" id="btnTempApply">应用温度</button>
+            <button type="button" class="op" id="btnHeatOff">全部停止加热</button>
+          </div>
+          <div class="ctl-hint" id="tempHint"></div>
+        </section>
+
+        <!-- 风扇 -->
+        <section class="card ctl-card" id="cardFan">
+          <h2>风扇 <span class="c-badge" id="fanBadge">—</span></h2>
+          <div id="fanRows"></div>
+          <div class="ctl-row" style="margin-top:8px">
+            <button type="button" class="op primary" id="btnFanApply">应用风扇</button>
+            <button type="button" class="op" id="btnFanRestore" title="还原为默认：所有可调风扇 0%（关闭）">还原</button>
+          </div>
+          <div class="ctl-hint" id="fanHint"></div>
+        </section>
+
+        </div>
+
+        <!-- 右列：灯光与打印选项 / 回零与移动轴 -->
+        <div class="ctl-col">
+
+        <!-- 灯光与打印选项 -->
+        <section class="card ctl-card" id="cardMisc">
+          <h2>灯光与打印选项</h2>
+          <div class="opt" id="lightRow">
+            <div class="o-main"><span class="o-name">机箱 / 工作灯</span><span class="o-desc">LED 照明开关</span></div>
+            <div class="seg sm" id="lightSeg" role="group" aria-label="机箱灯">
+              <button type="button" data-on="1">开</button>
+              <button type="button" data-on="0">关</button>
+            </div>
+            <span class="o-state" id="lightState">—</span>
+          </div>
+          <div class="ctl-sub">打印选项 <span class="c-note">（部分固件不回报当前值；选择后立即下发，以打印机实际为准）</span></div>
+          <div id="optList"></div>
+        </section>
+
+        <!-- 回零与移动轴 -->
+        <section class="card ctl-card" id="cardMove">
+          <h2>回零与移动轴 <span class="c-badge" id="moveBadge">—</span><span class="mv-state" id="homeState">—</span></h2>
+          <div class="move-grid">
+            <div class="pad-col">
+              <div class="dpad" id="dpad" role="group" aria-label="X / Y 轴方向键（按住持续移动，松开停止）">
+                <span class="dp-blank"></span>
+                <button type="button" class="dp-btn" data-jog="y" data-dir="1" title="Y+（键盘 ↑）" aria-label="Y 轴正向"><span class="dp-arrow">▲</span><small>Y+</small></button>
+                <span class="dp-blank"></span>
+                <button type="button" class="dp-btn" data-jog="x" data-dir="-1" title="X−（键盘 ←）" aria-label="X 轴负向"><span class="dp-arrow">◀</span><small>X−</small></button>
+                <button type="button" class="dp-btn dp-home" id="btnHome" title="回零（G28）" aria-label="回零 G28"><span class="dp-t">回零</span><small>G28</small></button>
+                <button type="button" class="dp-btn" data-jog="x" data-dir="1" title="X+（键盘 →）" aria-label="X 轴正向"><span class="dp-arrow">▶</span><small>X+</small></button>
+                <span class="dp-blank"></span>
+                <button type="button" class="dp-btn" data-jog="y" data-dir="-1" title="Y−（键盘 ↓）" aria-label="Y 轴负向"><span class="dp-arrow">▼</span><small>Y−</small></button>
+                <span class="dp-blank"></span>
+              </div>
+              <div class="zpad" role="group" aria-label="Z 轴升降（按住持续移动）">
+                <button type="button" class="dp-btn" data-jog="z" data-dir="1" title="Z 上升（键盘 Page Up）" aria-label="Z 轴上升"><small>Z+</small>上升</button>
+                <button type="button" class="dp-btn" data-jog="z" data-dir="-1" title="Z 下降（键盘 Page Down，单步最多 5 mm）" aria-label="Z 轴下降"><small>Z−</small>下降</button>
+              </div>
+            </div>
+            <div class="move-side">
+              <div class="mv-line">
+                <span class="mv-label">步长</span>
+                <div class="seg sm" id="stepSeg" role="group" aria-label="步长">
+                  <button type="button" data-step="1">1 mm</button>
+                  <button type="button" data-step="10">10 mm</button>
+                  <button type="button" data-step="30">30 mm</button>
+                </div>
+              </div>
+              <div class="mv-line mv-invert">
+                <span class="mv-label">打印板</span>
+                <button type="button" class="sw" id="btnYInvert" role="switch" aria-checked="false" aria-label="打印板模式（Y 轴反转）"
+                        title="打印板模式：开启后 Y 轴反转——▲ / ↑ 发送 Y−（热床向后），▼ / ↓ 发送 Y+（热床向前）。只影响本页方向键、键盘与手柄的 Y 方向，不影响 X / Z；设置会记在这个浏览器里。">
+                  <span class="sw-track"><span class="sw-knob"></span></span><span id="yInvertText">关</span>
+                </button>
+                <span class="mv-note" id="yInvertNote">未反转：▲ / ↑ 为 Y+（热床向前）</span>
+              </div>
+              <div class="mv-extrude">
+                <div class="mv-line">
+                  <span class="mv-label">挤出机</span>
+                  <button type="button" class="op" id="btnExtrude" title="挤出 5 mm（喷头需 ≥ 170 ℃）">挤出 +5</button>
+                  <button type="button" class="op" id="btnRetract" title="回抽 5 mm（喷头需 ≥ 170 ℃）">回抽 −5</button>
+                </div>
+                <div class="e-cur" id="extrudeCur">—</div>
+              </div>
+            </div>
+          </div>
+          <div class="jog-live" id="jogLive"><span id="jogLiveText">按住方向键持续移动，松开即停</span><span class="pad-pill" id="padState">手柄未连接</span></div>
+          <div class="axis-pos" id="axisPos">位置（估算）：—</div>
+          <div class="jog-keys">键盘 <kbd>←</kbd><kbd>→</kbd> X 轴 · <kbd>↑</kbd><kbd>↓</kbd> Y 轴 · <kbd>PgUp</kbd><kbd>PgDn</kbd> Z 轴<span class="sep">|</span>Xbox 手柄：左摇杆 X / Y · 右摇杆上下 Z · 十字键 ←→↑↓ X / Y</div>
+          <div class="ctl-hint" id="moveHint"></div>
+        </section>
+
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    控制指令通过局域网 MQTT 直接下发到打印机 · 需在页面手动开启「控制」 · 打印期间温度 / 风扇 / 运动控制自动禁用<br>
+    关闭控制后恢复纯只读采集，不会改变打印机状态 · <a href="/">打开打印机总览 →</a>
+  </footer>
+</div>
+
+<!-- 确认弹窗 -->
+<div class="cf-mask" id="cfMask" hidden>
+  <div class="cf-dialog" role="dialog" aria-modal="true" aria-labelledby="cfTitle">
+    <h3 id="cfTitle">确认操作</h3>
+    <div class="cf-msg" id="cfMsg"></div>
+    <div class="cf-actions">
+      <button type="button" class="cf-btn" id="cfCancel">取消</button>
+      <button type="button" class="cf-btn primary" id="cfOk">确认</button>
+    </div>
+  </div>
+</div>
+
+<script src="/static/printers.js"></script>
+<script src="/static/control.js"></script>
+</body>
+</html>

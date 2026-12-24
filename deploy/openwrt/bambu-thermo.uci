@@ -1,0 +1,25 @@
+# 拓竹打印机温度计 · OpenWrt UCI 配置
+# 安装位置：/etc/config/bambu-thermo
+# 修改后执行：/etc/init.d/bambu-thermo restart（或 reload）
+#
+# 说明：打印机列表（IP / 序列号 / 访问码）不在这里维护，而是在网页里点「＋ 添加打印机」，
+# 程序会自动写入 /etc/bambu-thermo/config.json；本文件只控制服务本身。
+
+config bambu-thermo 'main'
+	# 是否开机自启并运行（1 = 开启，0 = 暂停服务，便于临时维护）
+	option enabled '1'
+
+	# 网页程序配置文件与历史数据库路径（默认都在 /etc/bambu-thermo，位于 overlay 闪存）
+	option config '/etc/bambu-thermo/config.json'
+	option db '/etc/bambu-thermo/temperatures.db'
+
+	# 如需把数据库放到 U 盘（挂载点例如 /mnt/sda1），取消下面注释并改路径：
+	# option db '/mnt/sda1/bambu-thermo/temperatures.db'
+
+	# 监听地址与端口：留空（注释掉）时使用 config.json 里的设置（默认 0.0.0.0:8080）。
+	# 一般不需要改；如果 8080 与路由器上其他服务冲突，取消注释并换一个端口。
+	# option host '0.0.0.0'
+	# option port '8080'
+
+	# 额外启动参数，例如用演示模式预览界面（不连打印机）：
+	# option extra_args '--demo'

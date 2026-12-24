@@ -1,0 +1,39 @@
+# 拓竹打印机温度计 · systemd 服务模板
+# 由 deploy/linux/install.sh 替换占位符后写入 /etc/systemd/system/bambu-thermo.service
+[Unit]
+Description=Bambu Thermo - 拓竹打印机温度计（多机看板 / 温度计 / 控制 / 存储卡）
+Documentation=file://@APP_DIR@/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=@USER@
+Group=@GROUP@
+WorkingDirectory=@APP_DIR@
+ExecStart=@PYTHON@ @APP_DIR@/app.py --config @STATE_DIR@/config.json --db @STATE_DIR@/temperatures.db
+# 停止时发 SIGTERM，程序会停采集线程并把 SQLite WAL 合并回主库后退出
+TimeoutStopSec=20
+Restart=on-failure
+RestartSec=5
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+# 数据目录（config.json / temperatures.db）由 systemd 创建并归属服务用户，是唯一可写位置
+StateDirectory=bambu-thermo
+StateDirectoryMode=0750
+
+# 安全加固：系统目录只读，不暴露 /home，不获得新权限
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target
