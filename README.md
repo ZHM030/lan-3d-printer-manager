@@ -6,7 +6,7 @@
 [![Auth](https://img.shields.io/badge/auth-access%20password-00ae42)](#10-安全与注意事项)
 [![Local](https://img.shields.io/badge/data-100%25%20local-00ae42)](#10-安全与注意事项)
 
-**局域网多3D打印机管理系统**（Bambu Thermo）把一直开着的拓竹打印机变成一个**室温温度计 + 打印状态看板**：只读采集打印机上报的状态，存本机、看本机，数据不上云。默认**不向打印机发任何控制指令**；需要时可以在网页里手动开启「控制」（默认关闭、可随时关闭），对打印机做暂停 / 继续 / 停止、调速、开关机箱灯、设定温度、调风扇、回零与点动等操作；**仅局域网模式下也能只读浏览 / 下载打印机 microSD 卡里的文件**（Bambu Studio / Handy 在仅局域网模式下不提供存储卡页面）。支持**同时添加多台打印机**：网页里直接扫描局域网自动发现、添加、命名、切换、修改、删除，不用手动改配置文件。主机支持 **Windows、Linux（树莓派 / NAS / 小主机，systemd 一键安装）和 OpenWrt 路由器（procd + UCI 一键安装）**，详见第 5 节与 [`docs/deploy-linux-openwrt.md`](docs/deploy-linux-openwrt.md)。系统带**访问密码登录**：首次使用默认无需密码，进入后到「账户」页设置密码即可；设置后同一局域网内打开任何页面或调用接口都需先登录，密码只以 PBKDF2 哈希保存在本机 `config.json`。
+**局域网多3D打印机管理系统**（Bambu Thermo）把一直开着的拓竹打印机变成一个**室温温度计 + 打印状态看板**：只读采集打印机上报的状态，存本机、看本机，数据不上云。默认**不向打印机发任何控制指令**；需要时可以在网页里手动开启「控制」（默认关闭、可随时关闭），对打印机做暂停 / 继续 / 停止、调速、开关机箱灯、设定温度、调风扇、回零与点动等操作；**仅局域网模式下也能只读浏览 / 下载打印机 microSD 卡里的文件**（Bambu Studio / Handy 在仅局域网模式下不提供存储卡页面）。支持**同时添加多台打印机**：网页里直接扫描局域网自动发现、添加、命名、切换、修改、删除，不用手动改配置文件。主机支持 **Windows、Linux（树莓派 / NAS / 小主机，systemd 一键安装）和 OpenWrt 路由器（procd + UCI 一键安装）**，详见第 5 节与 [`deploy/README.md`](deploy/README.md)。系统带**访问密码登录**：首次使用默认无需密码，进入后到「账户」页设置密码即可；设置后同一局域网内打开任何页面或调用接口都需先登录，密码只以 PBKDF2 哈希保存在本机 `config.json`。
 
 六个页面（四个业务页 + 登录页 + 账户页），各管各的：
 
@@ -20,47 +20,6 @@
 | **账户** | `/account` | 设置 / 修改访问密码（修改需先输入原密码）、退出登录；首次免密进入后会自动跳到这里并引导你设置密码 |
 
 四个业务页顶部都有**打印机工具栏**（以及「账户」导航入口）：下拉切换当前打印机、`＋ 添加`、`管理`（编辑 / 删除）；左上角显示当前打印机的名字——**你给它起的名称优先，没起名就显示实时识别到的型号**。页面右上角有**亮色 / 暗色主题切换**按钮：亮色是拓竹风格的白底 + 浅绿（新用户默认），暗色是原来的深色；选择记在浏览器本地，各页面通用，曲线和提示框颜色随之切换。五个页面（总览 / 温度计 / 控制 / 存储卡 / 账户）的顶栏完全统一：五个导航标签居中、等宽，激活态只换底色与文字颜色，切换页面时标签栏位置不变、不会抖动。
-
-## 界面预览
-
-<table>
-  <tr>
-    <td align="center" valign="top"><img src="docs/preview-login-first-light.png" alt="登录页（首次使用，默认无需密码）"><br><sub><b>登录</b> · 首次使用默认无需密码，点「进入系统」即可；设置密码后显示密码框</sub></td>
-    <td align="center" valign="top"><img src="docs/preview-account-set-light.png" alt="账户页（亮色主题，已设置访问密码）"><br><sub><b>账户</b> · 设置 / 修改访问密码（修改需原密码）、退出登录；改密后其他设备登录立即失效</sub></td>
-  </tr>
-  <tr>
-    <td width="50%" align="center" valign="top"><img src="docs/preview-overview-light.png" alt="打印机总览（亮色主题，真实 A1）"><br><sub><b>打印机总览</b> · 亮色：实时状态、温度曲线、运行统计、打印任务、告警与操作日志（真实 A1）</sub></td>
-    <td width="50%" align="center" valign="top"><img src="docs/preview-thermo-light.png" alt="温度计（亮色主题）"><br><sub><b>温度计</b> · 亮色：大字实时温度、历史曲线、区间统计，支持室温模式</sub></td>
-  </tr>
-  <tr>
-    <td align="center" valign="top"><img src="docs/preview-control-light.png" alt="控制页（亮色主题）"><br><sub><b>控制</b> · 默认关闭，手动开启后可用：打印控制、温度、风扇、回零 / 点动（截图已开启）</sub></td>
-    <td align="center" valign="top"><img src="docs/preview-files-light.png" alt="存储卡页（亮色主题，真实 A1 的 microSD 卡）"><br><sub><b>存储卡</b> · 仅局域网模式也能只读浏览 / 下载：直连 FTPS 990，每页 100 项，可按名称 / 大小 / 修改时间排序</sub></td>
-  </tr>
-  <tr>
-    <td align="center" valign="top"><img src="docs/preview-ops-log.png" alt="操作日志（亮色）"><br><sub><b>操作日志</b> · 每条指令的成功 / 失败、原因、合并次数与时间，按打印机隔离</sub></td>
-    <td align="center" valign="top"><img src="docs/preview-overview.png" alt="打印机总览（暗色主题）"><br><sub><b>打印机总览</b> · 暗色主题</sub></td>
-  </tr>
-  <tr>
-    <td align="center" valign="top"><img src="docs/preview-modal-light.png" alt="管理打印机弹窗（亮色）"><br><sub><b>管理打印机</b> · 扫描局域网自动发现、添加、修改、删除（示例信息已打码）</sub></td>
-    <td align="center" valign="top">
-      <img src="docs/preview-mobile-ops-light.png" alt="手机端操作日志" width="170">
-      <img src="docs/preview-files-mobile-light.png" alt="手机端存储卡页" width="170"><br>
-      <sub><b>手机端</b> · 总览操作日志与存储卡页（窄屏自适应）</sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" valign="top"><img src="docs/preview-login-dark.png" alt="登录页（暗色主题）"><br><sub><b>登录</b> · 暗色主题（已设置访问密码的登录态，带显示 / 隐藏切换）</sub></td>
-    <td align="center" valign="top">
-      <img src="docs/preview-login-mobile-light.png" alt="手机端登录页（首次使用）" width="170">
-      <img src="docs/preview-account-mobile-light.png" alt="手机端账户页" width="170"><br>
-      <sub><b>手机端</b> · 登录页（首次免密）与账户页（首次设置密码引导）</sub>
-    </td>
-  </tr>
-</table>
-
-更多截图见 `docs/`：`preview-login-light.png`（已设密码的登录页 · 亮色）、`preview-login-dark.png`（登录页 · 暗色）、`preview-account-first-light.png`（账户页 · 首次未设密码，带引导条）、`preview-account-mobile-light.png`（手机端账户页）、`preview-thermo-ambient.png`（温度计 · 室温模式）、`preview-control-gate.png`（控制功能默认未开启的说明页）、`preview-scan.png`（添加弹窗里扫描局域网、自动勾选并补填访问码）、`preview-onboard.png`（首次启动、还没有打印机时的引导）、`preview-add-modal.png`（添加打印机表单）、`preview-overview-mini.png`（未命名打印机显示实时识别到的型号）、`preview-control.png`（暗色控制页）、`preview-thermo.png`（暗色温度计）、`preview-files-dark.png`（暗色存储卡页）、`preview-files-pager-light.png`（分页栏）、`preview-files-mobile-pager-light.png`（手机端分页栏）等。
-
----
 
 ## 1. 它能做什么
 
@@ -406,7 +365,7 @@ chmod +x start.sh
 ./start.sh            # 加 --demo 可预览模拟数据；加 --port 9000 换端口
 ```
 
-`start.sh` 会检查 Python 版本与需要的标准库模块，缺 paho-mqtt 2.x 时用 pip 自动安装（Debian / Ubuntu 遇到 externally-managed-environment 会自动加 `--break-system-packages` 重试），失败时按发行版打印对应的安装命令。也可以直接 `python3 app.py`。手动 systemd 单元模板见 `deploy/linux/bambu-thermo.service.in`；Alpine、容器、非 systemd 系统、手动安装步骤与完整排错见 [`docs/deploy-linux-openwrt.md`](docs/deploy-linux-openwrt.md)。
+`start.sh` 会检查 Python 版本与需要的标准库模块，缺 paho-mqtt 2.x 时用 pip 自动安装（Debian / Ubuntu 遇到 externally-managed-environment 会自动加 `--break-system-packages` 重试），失败时按发行版打印对应的安装命令。也可以直接 `python3 app.py`。手动 systemd 单元模板见 `deploy/linux/bambu-thermo.service.in`；Alpine、容器、非 systemd 系统、手动安装步骤与完整排错见 [`deploy/README.md`](deploy/README.md)。
 
 ### OpenWrt 路由器
 
@@ -429,7 +388,7 @@ sh /tmp/bambu-thermo/deploy/openwrt/install.sh
 - **安全与防火墙**：OpenWrt 默认防火墙只允许 LAN 访问路由器、WAN 区拒绝入站，正好符合本程序「只在局域网用」的定位。**不要**把 8080 端口转发到公网，也不要关闭 WAN 区的入站拒绝；控制页一旦开启，局域网内能打开页面的设备都能操作打印机。
 - **OpenWrt 上跑演示模式**：`uci set bambu-thermo.main.extra_args='--demo' && uci commit bambu-thermo && /etc/init.d/bambu-thermo restart`（用完改回空值并重启）。
 
-`deploy/openwrt/` 里包含：`install.sh`、`uninstall.sh`、`bambu-thermo.init`（procd 脚本）、`bambu-thermo.uci`（UCI 配置模板）、`config.seed.json`（首次安装的种子配置）。UCI 各选项说明、手动安装步骤（不跑 install.sh 时逐个文件放哪里）、离线安装与更多排错见 [`docs/deploy-linux-openwrt.md`](docs/deploy-linux-openwrt.md)。
+`deploy/openwrt/` 里包含：`install.sh`、`uninstall.sh`、`bambu-thermo.init`（procd 脚本）、`bambu-thermo.uci`（UCI 配置模板）、`config.seed.json`（首次安装的种子配置）。UCI 各选项说明、手动安装步骤（不跑 install.sh 时逐个文件放哪里）、离线安装与更多排错见 [`deploy/README.md`](deploy/README.md)。
 
 ---
 
@@ -854,13 +813,14 @@ bambu-thermo/
 │   │   ├── install.sh                 # systemd 一键安装：程序到 /opt/bambu-thermo、数据到 /var/lib/bambu-thermo、缺依赖时建 .venv 虚拟环境、创建系统用户、写入并启用服务
 │   │   ├── uninstall.sh               # 卸载：停服务、删程序；默认保留数据，--purge 连数据与系统用户一起删
 │   │   └── bambu-thermo.service.in    # systemd 服务模板（install.sh 替换 Python 路径 / 目录 / 用户后写入 /etc/systemd/system/bambu-thermo.service）
-│   └── openwrt/
-│       ├── install.sh                 # OpenWrt 一键安装：opkg / apk 装 Python 依赖（缺 paho 包回退 pip）、复制程序、写 init 与 UCI、启动并等待端口就绪
-│       ├── uninstall.sh               # 卸载：停服务、删程序；默认保留配置与数据，--purge 全清
-│       ├── bambu-thermo.init          # procd 服务脚本（复制为 /etc/init.d/bambu-thermo，开机自启、崩溃自动拉起、日志进 logd）
-│       ├── bambu-thermo.uci           # UCI 服务配置模板（/etc/config/bambu-thermo：开关、config / 数据库路径、可选端口与监听地址、额外参数）
-│       ├── config.seed.json           # OpenWrt 首次安装的种子 config.json（retention_days=14）
-│       └── luci-controller.lua        # LuCI「服务」菜单入口（点击跳转到本系统端口，端口跟随 UCI）
+│   ├── openwrt/
+│   │   ├── install.sh                 # OpenWrt 一键安装：opkg / apk 装 Python 依赖（缺 paho 包回退 pip）、复制程序、写 init 与 UCI、启动并等待端口就绪
+│   │   ├── uninstall.sh               # 卸载：停服务、删程序；默认保留配置与数据，--purge 全清
+│   │   ├── bambu-thermo.init          # procd 服务脚本（复制为 /etc/init.d/bambu-thermo，开机自启、崩溃自动拉起、日志进 logd）
+│   │   ├── bambu-thermo.uci           # UCI 服务配置模板（/etc/config/bambu-thermo：开关、config / 数据库路径、可选端口与监听地址、额外参数）
+│   │   ├── config.seed.json           # OpenWrt 首次安装的种子 config.json（retention_days=14）
+│   │   └── luci-controller.lua        # LuCI「服务」菜单入口（点击跳转到本系统端口，端口跟随 UCI）
+│   └── README.md                      # Linux / OpenWrt 部署指南（systemd / procd 安装、UCI 选项、手动安装、存储规划、升级、卸载、排错）
 ├── static/
 │   ├── index.html          # 总览页（状态卡 / 曲线+打印标注 / 运行统计 / 任务 / 告警 / 操作日志 / 打印机切换）
 │   ├── thermo.html         # 温度计页（大字温度 / 曲线 / 室温模式 + 异常段开关 / 打印机切换）
@@ -879,6 +839,5 @@ bambu-thermo/
 │   ├── theme.css           # 亮色主题样式（全部写在 html[data-theme="light"] 下，暗色不改动；含弹窗、方向键、操作日志、存储卡页、滑块、登录 / 账户页的亮色覆盖）
 │   ├── theme.js            # 主题管理（在 <head> 同步加载先写 data-theme 防闪烁；localStorage 记忆；图表取色 BambuTheme.chartColors()；派发 bambu-theme-change）
 │   └── echarts.min.js      # 本地化的 ECharts 5.5.1，离线可用
-├── docs/                   # 预览截图 + deploy-linux-openwrt.md（Linux / OpenWrt 部署指南：手动安装、UCI 选项、存储规划、升级、卸载、排错）
 └── data/                   # 运行时生成（Linux 安装为 /var/lib/bambu-thermo，OpenWrt 为 /etc/bambu-thermo）：temperatures.db（SQLite：readings 采样 / alerts 告警 / operations 操作日志；演示模式为 demo.db）；迁移前备份 temperatures.bak-*.db；retention_days>0 时自动清理过期数据
 ```
